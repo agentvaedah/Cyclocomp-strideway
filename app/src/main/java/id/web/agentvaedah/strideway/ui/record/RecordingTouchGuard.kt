@@ -2,6 +2,11 @@ package id.web.agentvaedah.strideway.ui.record
 
 import android.os.SystemClock
 import android.view.WindowManager
+import android.view.KeyEvent
+import androidx.compose.foundation.focusable
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -30,7 +35,7 @@ private const val HOLD_MS = 2_000L
 internal val LocalLockRide = staticCompositionLocalOf<() -> Unit> { {} }
 
 @Composable
-internal fun RecordingTouchGuard(enabled: Boolean, content: @Composable () -> Unit) {
+internal fun RecordingTouchGuard(enabled: Boolean, onHardwareKey: (KeyEvent) -> Boolean, content: @Composable () -> Unit) {
     var locked by rememberSaveable(enabled) { mutableStateOf(false) }
     var lastTouch by remember(enabled) { mutableLongStateOf(SystemClock.elapsedRealtime()) }
     LaunchedEffect(enabled, locked) {
@@ -63,7 +68,10 @@ internal fun RecordingTouchGuard(enabled: Boolean, content: @Composable () -> Un
             val window = (LocalView.current.parent as? DialogWindowProvider)?.window
             SideEffect { window?.setDimAmount(.08f); window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
             val unlock = { lastTouch = SystemClock.elapsedRealtime(); locked = false }
-            Box(Modifier.fillMaxSize().safeDrawingPadding().padding(16.dp), contentAlignment = Alignment.BottomCenter) {
+            val focus = remember { FocusRequester() }
+            LaunchedEffect(focus) { focus.requestFocus() }
+            Box(Modifier.fillMaxSize().onPreviewKeyEvent { onHardwareKey(it.nativeKeyEvent) }
+                .focusRequester(focus).focusable().safeDrawingPadding().padding(16.dp), contentAlignment = Alignment.BottomCenter) {
                 UnlockHandle(unlock)
             }
         }

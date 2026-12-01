@@ -96,7 +96,8 @@ class MainActivity : ComponentActivity() {
                     Box(Modifier.fillMaxSize()) {
                         val active = state is RecordingState.Active
                         val entry by nav.currentBackStackEntryAsState()
-                        RecordingTouchGuard(enabled = active && entry?.destination?.route == Routes.RECORD) {
+                        RecordingTouchGuard(enabled = active && entry?.destination?.route == Routes.RECORD,
+                            onHardwareKey = ::handleRecordingKey) {
                             StridewayNavHost(nav, recording = active)
                         }
                         AnimatedVisibility(visible = splashVisible, enter = EnterTransition.None, exit = fadeOut(tween(250))) {
@@ -112,7 +113,10 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean =
+        handleRecordingKey(event) || super.dispatchKeyEvent(event)
+
+    private fun handleRecordingKey(event: KeyEvent): Boolean {
         val key = when (event.keyCode) {
             KeyEvent.KEYCODE_VOLUME_UP -> HardwareKey.VOLUME_UP
             KeyEvent.KEYCODE_VOLUME_DOWN -> HardwareKey.VOLUME_DOWN
@@ -123,6 +127,6 @@ class MainActivity : ComponentActivity() {
             if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) keyBus.emit(key)
             return true
         }
-        return super.dispatchKeyEvent(event)
+        return false
     }
 }
