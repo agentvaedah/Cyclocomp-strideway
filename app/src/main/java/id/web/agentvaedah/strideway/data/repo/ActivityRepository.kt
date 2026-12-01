@@ -1,5 +1,8 @@
 package id.web.agentvaedah.strideway.data.repo
 
+import androidx.room.withTransaction
+import id.web.agentvaedah.strideway.data.db.StridewayDatabase
+
 import id.web.agentvaedah.strideway.core.geo.Polyline
 import id.web.agentvaedah.strideway.core.model.ActivitySummary
 import id.web.agentvaedah.strideway.core.model.Athlete
@@ -34,6 +37,7 @@ import kotlinx.coroutines.flow.map
 
 @Singleton
 class ActivityRepository @Inject constructor(
+    private val db: StridewayDatabase,
     private val activityDao: ActivityDao,
     private val pointDao: TrackPointDao,
     private val effortDao: BestEffortDao,
@@ -76,8 +80,8 @@ class ActivityRepository @Inject constructor(
     }
 
     /** Writes final metrics for a recording; uses live metrics so numbers match what the rider saw. */
-    suspend fun finish(id: Long, m: LiveMetrics, athlete: Athlete) {
-        val existing = activityDao.get(id) ?: return
+    suspend fun finish(id: Long, m: LiveMetrics, athlete: Athlete) = db.withTransaction {
+        val existing = activityDao.get(id) ?: return@withTransaction
         val pts = pointDao.forActivity(id)
         val minutes = m.movingMs / 60_000.0
         val avgHr = m.avgHeartRate?.toDouble()

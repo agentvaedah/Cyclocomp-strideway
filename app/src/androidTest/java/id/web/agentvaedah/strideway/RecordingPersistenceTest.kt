@@ -30,7 +30,7 @@ class RecordingPersistenceTest {
         val schema = instrument.context.assets.open("${StridewayDatabase::class.java.name}/5.json")
             .bufferedReader().use { JSONObject(it.readText()).getJSONObject("database") }
         val open = { Room.databaseBuilder(context, StridewayDatabase::class.java, name).addMigrations(*Migrations.ALL).build() }
-        fun repo(db: StridewayDatabase) = ActivityRepository(db.activityDao(), db.trackPointDao(), db.bestEffortDao(),
+        fun repo(db: StridewayDatabase) = ActivityRepository(db, db.activityDao(), db.trackPointDao(), db.bestEffortDao(),
             RouteRepository(db.routeDao()), MediaStore(context, db.mediaDao()))
         try {
             context.openOrCreateDatabase(name, Context.MODE_PRIVATE, null).use { v5 ->
@@ -70,6 +70,11 @@ class RecordingPersistenceTest {
                 val row = repo.interruptedSession()!!
                 assertEquals(id, row.id)
                 val savedAgain = repo.restoreCheckpoint(row, Athlete())
+                val sql = db.openHelper.writableDatabase
+                sql.execSQL("CREATE TRIGGER reject_efforts BEFORE UPDATE OF effortsVersion ON activities WHEN NEW.effortsVersion > 0 BEGIN SELECT RAISE(ABORT, 'test rollback'); END")
+                assertTrue(runCatching { repo.finish(id, savedAgain.finish(Athlete(), row.sport, row.startMs), Athlete()) }.isFailure)
+                assertEquals(id, repo.interruptedSession()?.id)
+                sql.execSQL("DROP TRIGGER reject_efforts")
                 repo.finish(id, savedAgain.finish(Athlete(), row.sport, row.startMs), Athlete())
                 assertNull(repo.interruptedSession())
                 val complete = repo.get(id)!!

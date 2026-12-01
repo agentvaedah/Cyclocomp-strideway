@@ -411,10 +411,8 @@ class RecordingController @Inject constructor(
                 try {
                     if (empty) activities.delete(ses.activityId) else activities.finish(ses.activityId, metrics, ses.athlete)
                 } catch (_: android.database.sqlite.SQLiteException) {
-                    if (activities.get(ses.activityId)?.elapsedMs == 0L) {
-                        _gpsError.value = CHECKPOINT_ERROR
-                        return@launch
-                    }
+                    _gpsError.value = CHECKPOINT_ERROR
+                    return@launch
                 }
                 session = null
                 if (empty) RecordingState.Idle else RecordingState.Finished(ses.activityId)
