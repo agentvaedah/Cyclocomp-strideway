@@ -42,12 +42,14 @@ class RouteRepository @Inject constructor(private val dao: RouteDao) {
         maneuvers: List<Maneuver> = emptyList(), plannedGainM: Double? = null,
         plannedLengthM: Double? = null, cutoff: EventCutoff? = null,
     ): Long {
+        // Navigation is a continuous polyline, unlike a segmented recording.
+        val routePoints = if (points.any { it.leg != 0 }) points.map { it.copy(leg = 0) } else points
         val route = RouteEntity(
             name = name.trim().ifBlank { "Rute tanpa nama" },
             source = source,
             createdMs = System.currentTimeMillis(),
-            distanceM = plannedLengthM ?: TrackStats.distanceM(points),
-            elevationGainM = plannedGainM ?: TrackStats.elevationGainM(points),
+            distanceM = plannedLengthM ?: TrackStats.distanceM(routePoints),
+            elevationGainM = plannedGainM ?: TrackStats.elevationGainM(routePoints),
             polyline = Polyline.encode(TrackStats.downsample(points.map { it.latLon }, 400)),
             prompt = prompt,
             eventCutoff = cutoff,
