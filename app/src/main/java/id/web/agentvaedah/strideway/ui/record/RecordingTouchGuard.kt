@@ -33,6 +33,7 @@ import kotlinx.coroutines.delay
 private const val IDLE_MS = 30_000L
 private const val HOLD_MS = 2_000L
 internal val LocalLockRide = staticCompositionLocalOf<() -> Unit> { {} }
+internal val LocalRideTouchObserver = staticCompositionLocalOf<Modifier> { Modifier }
 
 @Composable
 internal fun RecordingTouchGuard(enabled: Boolean, onHardwareKey: (KeyEvent) -> Boolean, content: @Composable () -> Unit) {
@@ -57,7 +58,7 @@ internal fun RecordingTouchGuard(enabled: Boolean, onHardwareKey: (KeyEvent) -> 
         }
     } else Modifier
     Box(Modifier.fillMaxSize().then(observer)) {
-        CompositionLocalProvider(LocalLockRide provides { locked = true }) { content() }
+        CompositionLocalProvider(LocalLockRide provides { locked = true }, LocalRideTouchObserver provides observer) { content() }
     }
     if (enabled && locked) {
         // A separate window also shields native map gestures, bottom navigation and any open dialog.

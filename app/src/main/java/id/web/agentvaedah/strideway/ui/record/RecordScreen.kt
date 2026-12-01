@@ -176,7 +176,7 @@ private fun LiveDashboard(s: RecordingState.Active, vm: RecordViewModel, onOpenW
 
     if (pickDisplay) {
         val lockRide = LocalLockRide.current
-        AlertDialog(onDismissRequest = { pickDisplay = false }, title = { Text("Tampilan rekam") },
+        AlertDialog(onDismissRequest = { pickDisplay = false }, modifier = LocalRideTouchObserver.current, title = { Text("Tampilan rekam") },
             text = { Column {
                 TextButton(onClick = { pickDisplay = false; lockRide() }, modifier = Modifier.fillMaxWidth()) {
                     Text("Kunci sentuh sekarang")
@@ -204,6 +204,7 @@ private fun LiveDashboard(s: RecordingState.Active, vm: RecordViewModel, onOpenW
     if (confirmStop) {
         AlertDialog(
             onDismissRequest = { confirmStop = false },
+            modifier = LocalRideTouchObserver.current,
             title = { Text("Selesai merekam?") },
             text = { Text("Simpan untuk menambah aktivitas ke Home, atau buang jika rekaman ini tidak dipakai.") },
             confirmButton = { TextButton(onClick = { confirmStop = false; vm.stop() }) { Text("Simpan") } },
