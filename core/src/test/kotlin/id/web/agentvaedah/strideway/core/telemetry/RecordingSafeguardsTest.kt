@@ -87,4 +87,11 @@ class RecordingSafeguardsTest {
         val playback = points.map { PlaybackPoint(it.lat, it.lon, it.timeMs!!, leg = it.leg) }
         assertEquals(playback.first(), Playback.sampleAt(playback, 30_000))
     }
+
+    @Test fun `empty GPX segments do not hide route points or waypoints`() {
+        for (extra in listOf("<rte><rtept lat=\"1\" lon=\"2\"/></rte>", "<wpt lat=\"1\" lon=\"2\"/>")) {
+            val parsed = Gpx.parse("<gpx><trk><trkseg/></trk>$extra</gpx>")
+            assertEquals(LatLon(1.0, 2.0), parsed.points.single().latLon)
+        }
+    }
 }

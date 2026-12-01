@@ -19,11 +19,12 @@ object Gpx {
             ?: root.child("metadata")?.child("name")?.text?.ifBlank { null }
         val sport = trk?.child("type")?.text?.let(::sportFromType)
 
-        val nodes = root.descendants("trkpt").ifEmpty { root.descendants("rtept") }.ifEmpty { root.children("wpt") }
         val segments = root.descendants("trkseg")
-        val points = if (segments.isEmpty()) nodes.mapNotNull(::toPoint) else segments.flatMapIndexed { leg, segment ->
+        val points = segments.flatMapIndexed { leg, segment ->
             segment.children("trkpt").mapNotNull { toPoint(it)?.copy(leg = leg) }
-        }
+        }.ifEmpty { root.descendants("trkpt").mapNotNull(::toPoint) }
+            .ifEmpty { root.descendants("rtept").mapNotNull(::toPoint) }
+            .ifEmpty { root.children("wpt").mapNotNull(::toPoint) }
         if (points.isEmpty()) throw TrackParseException("GPX tidak berisi titik lokasi")
         return Track(name, sport, points)
     }
