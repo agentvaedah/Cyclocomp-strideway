@@ -17,7 +17,7 @@ object Tcx {
         val sport = activity?.attrs?.get("Sport")?.let(Gpx::sportFromType)
         val name = course?.child("Name")?.text?.ifBlank { null } ?: activity?.child("Notes")?.text?.ifBlank { null }
 
-        val points = root.descendants("Trackpoint").mapNotNull { tp ->
+        val points = root.descendants("Track").flatMapIndexed { leg, track -> track.children("Trackpoint").mapNotNull { tp ->
             val pos = tp.child("Position") ?: return@mapNotNull null
             val lat = pos.child("LatitudeDegrees")?.text?.toDoubleOrNull() ?: return@mapNotNull null
             val lon = pos.child("LongitudeDegrees")?.text?.toDoubleOrNull() ?: return@mapNotNull null
@@ -29,8 +29,9 @@ object Tcx {
                 hr = tp.child("HeartRateBpm")?.child("Value")?.text?.toIntOrNull(),
                 cadence = tp.child("Cadence")?.text?.toIntOrNull() ?: tp.firstDescendant("RunCadence")?.text?.toIntOrNull(),
                 power = tp.firstDescendant("Watts")?.text?.toIntOrNull(),
+                leg = leg,
             )
-        }
+        } }
         if (points.isEmpty()) throw TrackParseException("TCX tidak berisi titik lokasi")
         return Track(name, sport, points)
     }
@@ -51,6 +52,7 @@ object Tcx {
         append("        <Intensity>Active</Intensity>\n        <TriggerMethod>Manual</TriggerMethod>\n")
         append("        <Track>\n")
         track.points.forEachIndexed { i, p ->
+            if (i > 0 && track.points[i - 1].leg != p.leg) append("        </Track>\n        <Track>\n")
             append("          <Trackpoint>")
             p.timeMs?.let { append("<Time>").append(Instant.ofEpochMilli(it)).append("</Time>") }
             append("<Position><LatitudeDegrees>").append(String.format(Locale.US, "%.7f", p.lat))
@@ -73,7 +75,7 @@ object Tcx {
     private fun cumulativeDistances(points: List<TrackPoint>): List<Double> {
         var sum = 0.0
         return points.mapIndexed { i, p ->
-            if (i > 0) sum += Geo.distanceM(points[i - 1].latLon, p.latLon)
+            if (i > 0 && points[i - 1].leg == p.leg) sum += Geo.distanceM(points[i - 1].latLon, p.latLon)
             sum
         }
     }

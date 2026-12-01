@@ -25,6 +25,7 @@ data class TrackPoint(
     val hr: Int? = null,
     val cadence: Int? = null,
     val power: Int? = null,
+    val leg: Int = 0,
 ) {
     val latLon: LatLon get() = LatLon(lat, lon)
 }

@@ -12,6 +12,7 @@ data class PlaybackPoint(
     val ele: Double? = null,
     val speedMps: Double? = null,
     val hr: Int? = null,
+    val leg: Int = 0,
 )
 
 data class FlyoverFrame(val position: LatLon, val bearing: Double, val progress: Double, val timeMs: Long)
@@ -35,6 +36,7 @@ object Playback {
         val i = index(points, tMs)
         val a = points[i]
         val b = points[i + 1]
+        if (a.leg != b.leg) return a
         val span = (b.timeMs - a.timeMs).toDouble()
         val f = if (span > 0) (tMs - a.timeMs) / span else 0.0
         fun lerp(x: Double?, y: Double?) = if (x != null && y != null) x + (y - x) * f else x ?: y
@@ -45,6 +47,7 @@ object Playback {
             ele = lerp(a.ele, b.ele),
             speedMps = lerp(a.speedMps, b.speedMps),
             hr = lerp(a.hr?.toDouble(), b.hr?.toDouble())?.roundToInt(),
+            leg = a.leg,
         )
     }
 

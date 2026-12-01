@@ -285,12 +285,11 @@ object MapLayers {
         widthDp: Float,
         below: String? = null,
         lineStyle: LineStyle = LineStyle.PLAIN,
+        legs: List<List<LatLon>> = listOf(points),
     ) {
-        val collection = if (points.size >= 2) {
-            FeatureCollection.fromFeature(Feature.fromGeometry(LineString.fromLngLats(points.map { Point.fromLngLat(it.lon, it.lat) })))
-        } else {
-            FeatureCollection.fromFeatures(emptyList())
-        }
+        val collection = FeatureCollection.fromFeatures(legs.filter { it.size >= 2 }.map { leg ->
+            Feature.fromGeometry(LineString.fromLngLats(leg.map { Point.fromLngLat(it.lon, it.lat) }))
+        })
         val source = style.getSourceAs<GeoJsonSource>(id)
         if (source != null) {
             source.setGeoJson(collection)

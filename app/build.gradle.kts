@@ -19,7 +19,9 @@ android {
         targetSdk = 35
         versionCode = 7
         versionName = "0.6.0-preview.1"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
+    sourceSets.getByName("androidTest").assets.srcDir("$projectDir/schemas")
 
     buildTypes {
         release {
@@ -87,4 +89,6 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
 
     implementation(libs.maplibre.android)
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.androidx.test.ext.junit)
 }

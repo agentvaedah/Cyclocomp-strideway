@@ -126,9 +126,12 @@ fun LiveMap(
             MapLayers.setLine(st, "nav-route", navRoute, routeColor, 5f, lineStyle = MapLayers.LineStyle.ROUTE)
         }
         RouteArrows(style, "nav-route", navRoute, routeColor)
-        LaunchedEffect(style, state.path.size, state.position, state.headingDeg, trackColor) {
+        LaunchedEffect(style, state.legs, trackColor) {
             val st = style ?: return@LaunchedEffect
-            MapLayers.setLine(st, "live-track", state.path, trackColor, 6f, lineStyle = MapLayers.LineStyle.TRACK)
+            MapLayers.setLine(st, "live-track", state.legs.flatten(), trackColor, 6f, lineStyle = MapLayers.LineStyle.TRACK, legs = state.legs)
+        }
+        LaunchedEffect(style, state.position, state.headingDeg, trackColor) {
+            val st = style ?: return@LaunchedEffect
             MapLayers.setHeadingPuck(st, "live-position", state.position, state.headingDeg, trackColor)
         }
 
@@ -139,12 +142,12 @@ fun LiveMap(
             when (camera) {
                 CameraMode.FREE -> Unit
                 CameraMode.OVERVIEW -> {
-                    val pts = navRoute + state.path + listOfNotNull(state.position)
+                    val pts = navRoute + state.legs.flatten() + listOfNotNull(state.position)
                     if (pts.isEmpty()) return@LaunchedEffect
-                    val bounds = LatLngBounds.Builder().includes(pts.map { it.toLatLng() }).build()
-                    if (pts.distinct().size < 2) {
+                    if (pts.all { it == pts.first() }) {
                         m.animateCamera(CameraUpdateFactory.newLatLngZoom(pts.first().toLatLng(), 15.0), 600)
                     } else {
+                        val bounds = LatLngBounds.Builder().includes(pts.map { it.toLatLng() }).build()
                         m.animateCamera(CameraUpdateFactory.newLatLngBounds(bounds, 0.0, 0.0, 120, 160, 120, insetPx + 60), 600)
                     }
                 }

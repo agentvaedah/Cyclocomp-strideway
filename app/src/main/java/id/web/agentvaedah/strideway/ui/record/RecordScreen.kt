@@ -18,7 +18,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -37,9 +36,8 @@ import id.web.agentvaedah.strideway.ui.components.ElevationTimeline
 import id.web.agentvaedah.strideway.ui.theme.Palette
 
 @Composable
-fun RecordScreen(onOpenActivity: (Long) -> Unit, onOpenWeather: () -> Unit, vm: RecordViewModel = hiltViewModel()) {
+fun RecordScreen(onOpenWeather: () -> Unit, vm: RecordViewModel = hiltViewModel()) {
     val state by vm.state.collectAsStateWithLifecycle()
-    val recovered by vm.recovered.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
     val active = state is RecordingState.Active
@@ -55,35 +53,17 @@ fun RecordScreen(onOpenActivity: (Long) -> Unit, onOpenWeather: () -> Unit, vm: 
         onDispose { window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
     }
 
-    LaunchedEffect(state) {
-        val s = state
-        if (s is RecordingState.Finished) {
-            vm.acknowledgeFinished()
-            onOpenActivity(s.activityId)
-        }
-    }
-
-    recovered?.let { id ->
-        AlertDialog(
-            onDismissRequest = vm::dismissRecovered,
-            title = { Text("Rekaman terakhir terputus") },
-            text = { Text("Aplikasi tertutup saat merekam. Titik yang sempat tersimpan sudah dijadikan aktivitas.") },
-            confirmButton = {
-                TextButton(onClick = { vm.dismissRecovered(); onOpenActivity(id) }) { Text("Lihat aktivitas") }
-            },
-            dismissButton = { TextButton(onClick = vm::dismissRecovered) { Text("Tutup") } },
-        )
-    }
-
     when (val s = state) {
         is RecordingState.Active -> LiveDashboard(s, vm, onOpenWeather)
-        else -> StandbyScreen(vm)
+        RecordingState.Idle -> StandbyScreen(vm)
+        else -> Unit
     }
 }
 
 @Composable
 private fun LiveDashboard(s: RecordingState.Active, vm: RecordViewModel, onOpenWeather: () -> Unit) {
-    val display by vm.display.collectAsStateWithLifecycle()
+    val choice by vm.displayChoice.collectAsStateWithLifecycle()
+    val display = vm.displayFor(s, choice)
     val mapBase by vm.mapBase.collectAsStateWithLifecycle()
     val navRoute by vm.navRoute.collectAsStateWithLifecycle()
     val athlete by vm.athlete.collectAsStateWithLifecycle()
@@ -99,8 +79,9 @@ private fun LiveDashboard(s: RecordingState.Active, vm: RecordViewModel, onOpenW
     var confirmStop by remember { mutableStateOf(false) }
     var pickRoute by remember { mutableStateOf(false) }
     var pickDisplay by rememberSaveable { mutableStateOf(false) }
-
+    val error by vm.gpsError.collectAsStateWithLifecycle()
     Column(Modifier.fillMaxSize()) {
+        error?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(8.dp)) }
         when (display) {
             DisplayMode.ELEVATION -> Column(
                 Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
@@ -194,8 +175,13 @@ private fun LiveDashboard(s: RecordingState.Active, vm: RecordViewModel, onOpenW
     }
 
     if (pickDisplay) {
+        val lockRide = LocalLockRide.current
         AlertDialog(onDismissRequest = { pickDisplay = false }, title = { Text("Tampilan rekam") },
             text = { Column {
+                TextButton(onClick = { pickDisplay = false; lockRide() }, modifier = Modifier.fillMaxWidth()) {
+                    Text("Kunci sentuh sekarang")
+                }
+                Text("Terkunci otomatis setelah 30 detik tanpa sentuhan.", color = Palette.TextMuted)
                 DisplayMode.entries.forEach { mode ->
                     TextButton(onClick = { vm.setDisplay(mode); pickDisplay = false }, modifier = Modifier.fillMaxWidth()) {
                         Text(mode.label)

@@ -10,6 +10,7 @@ import android.location.LocationManager
 import android.os.Build
 import android.os.Bundle
 import android.os.Looper
+import android.os.SystemClock
 import androidx.core.content.ContextCompat
 import dagger.hilt.android.qualifiers.ApplicationContext
 import id.web.agentvaedah.strideway.core.model.LatLon
@@ -62,7 +63,8 @@ class GpsSource @Inject constructor(@ApplicationContext private val context: Con
         // abstract, and a SAM lambda crashes with AbstractMethodError when GPS is toggled.
         val listener = object : LocationListener {
             override fun onLocationChanged(location: Location) {
-                trySend(location.toSample())
+                val ageMs = (SystemClock.elapsedRealtimeNanos() - location.elapsedRealtimeNanos) / 1_000_000
+                if (ageMs in 0..5_000) trySend(location.toSample(System.currentTimeMillis() - ageMs))
             }
 
             override fun onProviderEnabled(provider: String) = Unit
@@ -75,12 +77,12 @@ class GpsSource @Inject constructor(@ApplicationContext private val context: Con
         awaitClose { lm.removeUpdates(listener) }
     }
 
-    private fun Location.toSample() = GpsSample(
-        timeMs = System.currentTimeMillis(),
+    private fun Location.toSample(fixTimeMs: Long) = GpsSample(
+        timeMs = fixTimeMs,
         pos = LatLon(latitude, longitude),
         altitudeM = if (hasAltitude()) altitude else null,
         speedMps = if (hasSpeed()) speed.toDouble() else null,
-        bearingDeg = if (hasBearing()) bearing else null,
+        bearingDeg = bearing.takeIf { hasBearing() && (!hasBearingAccuracy() || bearingAccuracyDegrees <= 35f) },
         accuracyM = if (hasAccuracy()) accuracy else null,
         verticalAccuracyM = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && hasVerticalAccuracy()) verticalAccuracyMeters.toDouble() else null,
     )

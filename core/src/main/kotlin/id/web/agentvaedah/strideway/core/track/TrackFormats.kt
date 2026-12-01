@@ -33,7 +33,7 @@ object TrackFormats {
 
 object TrackStats {
     fun distanceM(points: List<TrackPoint>): Double =
-        points.zipWithNext { a, b -> Geo.distanceM(a.latLon, b.latLon) }.sum()
+        points.zipWithNext { a, b -> if (a.leg == b.leg) Geo.distanceM(a.latLon, b.latLon) else 0.0 }.sum()
 
     /**
      * Climb over stored points, using the same distance-windowed counter the recorder uses so a recomputed
@@ -48,7 +48,10 @@ object TrackStats {
         val gain = ElevationGain()
         var d = 0.0
         points.forEachIndexed { i, p ->
-            if (i > 0) d += Geo.distanceM(points[i - 1].latLon, p.latLon)
+            if (i > 0) {
+                if (points[i - 1].leg == p.leg) d += Geo.distanceM(points[i - 1].latLon, p.latLon)
+                else gain.reset()
+            }
             p.ele?.let { gain.add(d, it) }
         }
         return gain

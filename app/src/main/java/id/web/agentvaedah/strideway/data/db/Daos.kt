@@ -23,6 +23,18 @@ interface ActivityDao {
     @Query("SELECT * FROM activities WHERE elapsedMs = 0 AND source = 'record' ORDER BY startMs DESC LIMIT 1")
     suspend fun interrupted(): ActivityEntity?
 
+    @Query("UPDATE activities SET recordingCheckpoint = :checkpoint WHERE id = :id AND elapsedMs = 0")
+    suspend fun setCheckpoint(id: Long, checkpoint: String): Int
+
+    @Insert
+    suspend fun insertLivePoints(points: List<TrackPointEntity>)
+
+    @Transaction
+    suspend fun checkpoint(id: Long, checkpoint: String, points: List<TrackPointEntity>) {
+        check(setCheckpoint(id, checkpoint) == 1)
+        if (points.isNotEmpty()) insertLivePoints(points)
+    }
+
     @Query("SELECT * FROM activities ORDER BY startMs")
     suspend fun all(): List<ActivityEntity>
 

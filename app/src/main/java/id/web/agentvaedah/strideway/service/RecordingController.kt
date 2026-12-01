@@ -8,7 +8,8 @@ import android.hardware.GeomagneticField
 import androidx.core.content.ContextCompat
 import dagger.hilt.android.qualifiers.ApplicationContext
 import id.web.agentvaedah.strideway.core.coach.VoiceCues
-import id.web.agentvaedah.strideway.core.geo.Geo
+import id.web.agentvaedah.strideway.core.telemetry.GpsTrackFilter
+import id.web.agentvaedah.strideway.data.db.ActivityEntity
 import id.web.agentvaedah.strideway.core.geo.HeadingFilter
 import id.web.agentvaedah.strideway.core.model.Athlete
 import id.web.agentvaedah.strideway.core.model.LatLon
@@ -55,12 +56,14 @@ enum class GpsFix { SEARCHING, OK, DEAD_RECKONING, LOST }
 
 sealed interface RecordingState {
     data object Idle : RecordingState
+    data object Checking : RecordingState
+    data class Interrupted(val row: ActivityEntity) : RecordingState
 
     data class Active(
         val activityId: Long,
         val sport: Sport,
         val metrics: LiveMetrics,
-        val path: List<LatLon>,
+        val legs: List<List<LatLon>>,
         val position: LatLon?,
         val headingDeg: Float?,
         val elevationProfile: List<ElevationSample>,
@@ -75,6 +78,7 @@ sealed interface RecordingState {
         val speedHistory: List<Double> = emptyList(),
         /** Change in km/h against ten seconds ago; null until that much history exists. */
         val speedTrendKmh: Double? = null,
+        val resumed: Boolean = false,
     ) : RecordingState
 
     data class Finished(val activityId: Long) : RecordingState
@@ -96,7 +100,7 @@ class RecordingController @Inject constructor(
     private val settings: SettingsRepository,
     private val voice: VoicePlayer,
 ) {
-    private val _state = MutableStateFlow<RecordingState>(RecordingState.Idle)
+    private val _state = MutableStateFlow<RecordingState>(RecordingState.Checking)
     val state: StateFlow<RecordingState> = _state.asStateFlow()
 
     private val _gpsError = MutableStateFlow<String?>(null)
@@ -116,13 +120,16 @@ class RecordingController @Inject constructor(
         val athlete: Athlete,
         val acc: SessionAccumulator,
         val dr: DeadReckoning,
+        val resumed: Boolean,
     ) {
-        val path = ArrayList<LatLon>()
+        val path = ArrayList<Pair<Int, LatLon>>()
+        var leg = 0
         val profile = ArrayList<ElevationSample>()
         val buffer = ArrayList<TrackPointEntity>()
         var position: LatLon? = null
         var heading: Float? = null
         val headingFilter = HeadingFilter()
+        val trackFilter = GpsTrackFilter()
         var gpsCourse: Double? = null
         var declination: Float? = null
         var fix = GpsFix.SEARCHING
@@ -136,26 +143,65 @@ class RecordingController @Inject constructor(
         val speeds = SpeedHistory()
     }
 
+    init {
+        scope.launch { _state.value = pendingOrIdle() }
+    }
+
+    private suspend fun pendingOrIdle(): RecordingState =
+        activities.interruptedSession()?.let { RecordingState.Interrupted(it) } ?: RecordingState.Idle
+
     fun start(sport: Sport) {
-        if (_state.value is RecordingState.Active) return
-        // Guards double taps and the interrupted-session recovery while the row is being created.
+        if (_state.value == RecordingState.Idle) begin(sport, null)
+    }
+
+    fun resumeInterrupted() {
+        val pending = _state.value as? RecordingState.Interrupted ?: return
+        begin(pending.row.sport, pending.row)
+    }
+
+    private fun begin(sport: Sport, row: ActivityEntity?) {
         if (!starting.compareAndSet(false, true)) return
-        // Started before the DB insert so the call happens while the app is still in the foreground.
-        ContextCompat.startForegroundService(context, Intent(context, RecordingService::class.java))
-        scope.launch {
-            val athlete = settings.athlete.first()
-            ble.wheelCircumferenceM = settings.wheelCircumferenceM.first()
-            val startMs = System.currentTimeMillis()
-            val id = activities.createLive(sport, startMs)
-            lock.withLock {
-                session = Session(id, sport, athlete, SessionAccumulator(athlete, sport, startMs), DeadReckoning())
-            }
-            _gpsError.value = null
-            publish(startMs)
+        try {
+            check(gps.hasPermission() && gps.isEnabled())
+            ContextCompat.startForegroundService(context, Intent(context, RecordingService::class.java))
+        } catch (_: RuntimeException) {
             starting.set(false)
-            speak(VoiceCues.startLine(sport))
+            _gpsError.value = "Aktifkan GPS dan izinkan lokasi presisi, lalu coba lagi."
+            return
+        }
+        scope.launch {
+            try {
+                val athlete = settings.athlete.first()
+                ble.wheelCircumferenceM = settings.wheelCircumferenceM.first()
+                val points = row?.let { activities.points(it.id) }.orEmpty()
+                val snapshot = row?.let { activities.restoreCheckpoint(it, athlete, points) }
+                val now = System.currentTimeMillis()
+                val start = row?.startMs ?: now
+                val id = row?.id ?: activities.createLive(sport, start)
+                val acc = snapshot?.resume(athlete, sport, start, now) ?: SessionAccumulator(athlete, sport, start)
+                val ses = Session(id, sport, athlete, acc, DeadReckoning(), row != null)
+                ses.path.addAll(TrackStats.downsample(points, LIVE_PATH_MAX).map { it.leg to LatLon(it.lat, it.lon) })
+                ses.leg = (points.lastOrNull()?.leg ?: -1) + 1
+                if (snapshot != null) {
+                    ses.profile.addAll(snapshot.profile)
+                    ses.profileStepM = snapshot.profileStepM
+                    ses.lastProfileDistance = snapshot.profile.lastOrNull()?.distanceM ?: 0.0
+                }
+                lock.withLock { session = ses }
+                _gpsError.value = null
+                launchCollectors()
+                publish(now)
+            } catch (e: Exception) {
+                endSession()
+                context.stopService(Intent(context, RecordingService::class.java))
+                _gpsError.value = "Rekaman belum dapat dimulai. Periksa penyimpanan dan coba lagi."
+                _state.value = pendingOrIdle()
+                return@launch
+            } finally {
+                starting.set(false)
+            }
             ble.connectSaved()
-            launchCollectors()
+            if (row == null) speak(VoiceCues.startLine(sport))
         }
     }
 
@@ -183,9 +229,15 @@ class RecordingController @Inject constructor(
 
     private suspend fun onGps(s: GpsSample) = lock.withLock {
         val ses = session ?: return@withLock
-        val speed = s.speedMps ?: 0.0
-        val bearing = s.bearingDeg?.toDouble() ?: ses.position?.let { Geo.bearingDeg(it, s.pos) } ?: 0.0
-        ses.dr.onGpsFix(s.pos, speed, bearing, s.timeMs)
+        val fix = ses.trackFilter.accept(s.pos, s.timeMs, s.accuracyM, s.speedMps, s.bearingDeg?.toDouble()) ?: return@withLock
+        if (fix.newLeg || ses.fix == GpsFix.DEAD_RECKONING || ses.fix == GpsFix.LOST) {
+            ses.acc.breakTrack()
+            ses.leg++
+        }
+        val speed = fix.speed
+        if (!record(ses, s.timeMs, s.pos, s.altitudeM, speed, interpolated = false, verticalAccuracyM = s.verticalAccuracyM)) return@withLock
+        if (ses.lastGpsMs == 0L) persist(ses)
+        ses.dr.onGpsFix(s.pos, speed, fix.course ?: ses.heading?.toDouble() ?: 0.0, s.timeMs)
         ses.fix = GpsFix.OK
         ses.lastGpsMs = s.timeMs
         ses.lastSpeed = speed
@@ -193,9 +245,8 @@ class RecordingController @Inject constructor(
         if (ses.declination == null) {
             ses.declination = GeomagneticField(s.pos.lat.toFloat(), s.pos.lon.toFloat(), (s.altitudeM ?: 0.0).toFloat(), s.timeMs).declination
         }
-        ses.gpsCourse = s.bearingDeg?.toDouble()?.takeIf { speed > 1.0 }
+        ses.gpsCourse = fix.course
         if (speed * 3.6 >= 6.0) ses.heading = ses.headingFilter.update(ses.gpsCourse, null, speed * 3.6)?.toFloat()
-        record(ses, s.timeMs, s.pos, s.altitudeM, s.speedMps, interpolated = false, verticalAccuracyM = s.verticalAccuracyM)
     }
 
     private suspend fun onMotion(m: MotionSample) = lock.withLock {
@@ -204,9 +255,10 @@ class RecordingController @Inject constructor(
             is MotionSample.Heading -> {
                 // Rotation vector gives magnetic north; GPS course and the map use true north.
                 val trueAzimuth = m.degrees.toDouble() + (ses.declination ?: 0f)
-                ses.dr.onHeading(trueAzimuth)
-                val speedKmh = if (ses.fix == GpsFix.OK) ses.lastSpeed * 3.6 else 0.0
-                ses.heading = ses.headingFilter.update(ses.gpsCourse, trueAzimuth, speedKmh)?.toFloat()
+                if (trueAzimuth.isFinite() && ses.lastSpeed * 3.6 < 6 && ses.gpsCourse == null) {
+                    ses.heading = ses.headingFilter.update(null, trueAzimuth, 0.0)?.toFloat()
+                    ses.heading?.let { ses.dr.onHeading(it.toDouble()) }
+                }
             }
             is MotionSample.Acceleration -> {
                 val h = Math.toRadians((ses.heading ?: 0f).toDouble())
@@ -258,12 +310,12 @@ class RecordingController @Inject constructor(
         speed: Double?,
         interpolated: Boolean,
         verticalAccuracyM: Double? = null,
-    ) {
-        ses.acc.onLocation(timeMs, pos, alt, speed, interpolated, verticalAccuracyM)
+    ): Boolean {
+        if (!ses.acc.onLocation(timeMs, pos, alt, speed, interpolated, verticalAccuracyM)) return false
         ses.position = pos
         val m = ses.acc.tick(timeMs)
         if (!m.paused) {
-            ses.path += pos
+            ses.path += ses.leg to pos
             ses.buffer += TrackPointEntity(
                 activityId = ses.activityId,
                 timeMs = timeMs,
@@ -275,6 +327,7 @@ class RecordingController @Inject constructor(
                 cadence = m.cadence,
                 power = m.powerWatts,
                 interpolated = interpolated,
+                leg = ses.leg,
             )
             val altitude = m.altitudeM
             if (ses.profile.isEmpty() || m.distanceM - ses.lastProfileDistance >= ses.profileStepM) {
@@ -289,16 +342,17 @@ class RecordingController @Inject constructor(
                 ses.profile += ElevationSample(m.distanceM, altitude?.takeIf { it.isFinite() })
             }
         }
+        return true
     }
 
     private suspend fun publish(now: Long) {
-        val snapshot = lock.withLock {
+        lock.withLock {
             val ses = session ?: return
-            RecordingState.Active(
+            _state.value = RecordingState.Active(
                 activityId = ses.activityId,
                 sport = ses.sport,
                 metrics = ses.acc.tick(now),
-                path = TrackStats.downsample(ses.path, LIVE_PATH_MAX),
+                legs = TrackStats.downsample(ses.path, LIVE_PATH_MAX).groupBy({ it.first }, { it.second }).values.toList(),
                 position = ses.position,
                 headingDeg = ses.heading,
                 elevationProfile = ses.profile.toList(),
@@ -309,19 +363,28 @@ class RecordingController @Inject constructor(
                 humidityPct = ses.humidityPct,
                 speedHistory = ses.speeds.samples(),
                 speedTrendKmh = ses.speeds.trend(ses.lastGpsMs),
+                resumed = ses.resumed,
             )
         }
-        _state.value = snapshot
     }
 
-    private suspend fun flush() {
-        val batch = lock.withLock {
-            val ses = session ?: return
-            ses.buffer.toList().also { ses.buffer.clear() }
+    private suspend fun persist(ses: Session): Boolean {
+        val snapshot = ses.acc.checkpoint(System.currentTimeMillis()).copy(
+            profile = ses.profile.toList(), profileStepM = ses.profileStepM)
+        try {
+            withContext(NonCancellable) {
+                activities.checkpoint(ses.activityId, snapshot, ses.buffer)
+                ses.buffer.clear()
+            }
+            if (_gpsError.value == CHECKPOINT_ERROR) _gpsError.value = null
+            return true
+        } catch (_: android.database.sqlite.SQLiteException) {
+            _gpsError.value = CHECKPOINT_ERROR
+            return false
         }
-        // Points already removed from the buffer must reach the DB even if stop() cancels this job.
-        withContext(NonCancellable + Dispatchers.IO) { activities.appendPoints(batch) }
     }
+
+    private suspend fun flush() = lock.withLock { session?.let { persist(it) } }
 
     fun togglePause() {
         scope.launch {
@@ -332,6 +395,7 @@ class RecordingController @Inject constructor(
                 ses.acc.setManualPause(pausing, now)
                 // Standing still is not climbing, however much the altitude drifts meanwhile.
                 if (pausing) ses.acc.resetGainReference()
+                persist(ses)
             }
             publish(System.currentTimeMillis())
         }
@@ -339,16 +403,25 @@ class RecordingController @Inject constructor(
 
     fun stop() {
         scope.launch {
-            // Before endSession: the cue runner stops with the service, but the voice player is app-wide.
-            if (session != null) speak(VoiceCues.STOP_LINE)
-            val ses = endSession() ?: return@launch
-            val metrics = ses.acc.tick(System.currentTimeMillis())
-            val empty = metrics.distanceM < MIN_SAVE_DISTANCE_M && ses.path.size < 2
-            withContext(Dispatchers.IO) {
-                activities.appendPoints(ses.buffer)
-                if (empty) activities.delete(ses.activityId) else activities.finish(ses.activityId, metrics, ses.athlete)
+            val next = lock.withLock {
+                val ses = session ?: return@launch
+                if (!persist(ses)) return@launch
+                val metrics = ses.acc.tick(System.currentTimeMillis())
+                val empty = !ses.resumed && metrics.distanceM < MIN_SAVE_DISTANCE_M && ses.path.size < 2
+                try {
+                    if (empty) activities.delete(ses.activityId) else activities.finish(ses.activityId, metrics, ses.athlete)
+                } catch (_: android.database.sqlite.SQLiteException) {
+                    if (activities.get(ses.activityId)?.elapsedMs == 0L) {
+                        _gpsError.value = CHECKPOINT_ERROR
+                        return@launch
+                    }
+                }
+                session = null
+                if (empty) RecordingState.Idle else RecordingState.Finished(ses.activityId)
             }
-            _state.value = if (empty) RecordingState.Idle else RecordingState.Finished(ses.activityId)
+            stopCollectors()
+            _state.value = next
+            speak(VoiceCues.STOP_LINE)
         }
     }
 
@@ -369,26 +442,41 @@ class RecordingController @Inject constructor(
         if (_state.value is RecordingState.Finished) _state.value = RecordingState.Idle
     }
 
-    /** Saves a session that was cut off when the process died, using what reached the database. */
-    suspend fun recoverInterrupted(): Long? = withContext(Dispatchers.IO) {
-        if (session != null || starting.get()) return@withContext null
-        val stale = activities.interruptedSession() ?: return@withContext null
-        activities.finishFromPoints(stale.id, settings.athlete.first())
-        activities.get(stale.id)?.id
+    fun finishInterrupted() {
+        val row = (_state.value as? RecordingState.Interrupted)?.row ?: return
+        if (!starting.compareAndSet(false, true)) return
+        scope.launch {
+            try {
+                val athlete = settings.athlete.first()
+                val saved = activities.restoreCheckpoint(row, athlete)
+                val metrics = saved.finish(athlete, row.sport, row.startMs)
+                activities.finish(row.id, metrics, athlete)
+                _state.value = RecordingState.Finished(row.id)
+            } catch (_: Exception) {
+                _gpsError.value = "Sesi belum tersimpan. Periksa ruang penyimpanan lalu coba lagi."
+            } finally {
+                starting.set(false)
+            }
+        }
     }
 
     private suspend fun endSession(): Session? {
-        jobs.forEach { it.cancel() }
-        jobs.clear()
         val ses = lock.withLock { session.also { session = null } } ?: return null
-        ble.disconnectAll()
-        context.stopService(Intent(context, RecordingService::class.java))
+        stopCollectors()
         return ses
     }
 
+    private fun stopCollectors() {
+        jobs.forEach { it.cancel() }
+        jobs.clear()
+        ble.disconnectAll()
+        context.stopService(Intent(context, RecordingService::class.java))
+    }
+
     private companion object {
+        const val CHECKPOINT_ERROR = "Rekaman belum tersimpan. Periksa ruang penyimpanan dan coba lagi."
         const val TICK_MS = 1_000L
-        const val FLUSH_MS = 5_000L
+        const val FLUSH_MS = 2_000L
         const val PROFILE_STEP_M = 25.0
         const val PROFILE_MAX = 240
         const val MIN_SAVE_DISTANCE_M = 10.0
