@@ -27,6 +27,7 @@ class SessionAccumulator(
     private val grade = GradeWindow()
 
     private var clockMs = resumeMs
+    private var awaitingResumedFix = checkpoint != null
     private var movingMs = checkpoint?.movingMs ?: 0L
     private var manualPaused = checkpoint?.manualPaused ?: false
 
@@ -81,6 +82,7 @@ class SessionAccumulator(
         val step = if (prev != null) Geo.distanceM(prev, pos) else 0.0
         if (prev != null && (dt <= 0 || step / dt > GpsTrackFilter.MAX_SPEED)) return false
         advanceClock(timeMs)
+        if (!interpolated) awaitingResumedFix = false
 
         val speed = when {
             speedMps != null -> speedMps
@@ -223,7 +225,7 @@ class SessionAccumulator(
         val dt = timeMs - clockMs
         if (dt <= 0) return
         clockMs = timeMs
-        if (paused) return
+        if (paused || awaitingResumedFix) return
         movingMs += dt
         val hrForCalories = hr.takeIf { timeMs - hrMs <= HR_CALORIE_WINDOW_MS }
         val perMinute = if (hrForCalories != null) {

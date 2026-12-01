@@ -80,7 +80,7 @@ class RecordingPersistenceTest {
                 val complete = repo.get(id)!!
                 assertNull(complete.recordingCheckpoint)
                 assertEquals(10.0, complete.distanceM, .001)
-                assertEquals(4_000L, complete.movingMs)
+                assertEquals(3_000L, complete.movingMs)
                 assertEquals(100_000L, complete.elapsedMs)
             }
         } finally { context.deleteDatabase(name) }
