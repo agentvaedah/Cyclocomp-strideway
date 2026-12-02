@@ -167,7 +167,7 @@ struct RecordingView: View {
             Label(title, systemImage: icon)
                 .font(.headline)
                 .frame(maxWidth: .infinity, minHeight: 48)
-                .foregroundStyle(primary ? Color.ink : .white)
+                .foregroundStyle(primary ? Color.white : .brandText)
                 .background(primary ? Color.signal : .panel, in: RoundedRectangle(cornerRadius: 12))
         }
         .buttonStyle(.plain)

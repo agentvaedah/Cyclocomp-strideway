@@ -46,6 +46,7 @@ private struct AthleteSettings: View {
     @AppStorage("athlete.weeklyKM") private var goal = 75
     @AppStorage("athlete.defaultSport") private var sport = Sport.ride.rawValue
     @AppStorage("record.autoLock") private var lock = false
+    @AppStorage("appearance.theme") private var theme = AppTheme.system
     @State private var keySettings = false
     var body: some View {
         Form {
@@ -60,6 +61,11 @@ private struct AthleteSettings: View {
                     if journal.ride == nil, journal.plan.route == nil, journal.plan.workout == nil {
                         try? journal.configure(.init(sport: Sport(rawValue: raw) ?? .ride))
                     }
+                }
+            }
+            Section("Tampilan") {
+                Picker("Tema", selection: $theme) {
+                    ForEach(AppTheme.allCases, id: \.self) { Text($0.rawValue).tag($0) }
                 }
             }
             Section("Rekam") { Toggle("Kunci sentuhan saat mulai", isOn: $lock) }

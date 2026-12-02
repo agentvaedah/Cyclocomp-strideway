@@ -35,6 +35,18 @@
 	<true/>
 	<key>LSSupportsOpeningDocumentsInPlace</key>
 	<true/>
+	<key>UIAppFonts</key>
+	<array>
+		<string>barlow_condensed_bold.ttf</string>
+		<string>barlow_condensed_semibold.ttf</string>
+		<string>ibm_plex_mono_medium.ttf</string>
+		<string>ibm_plex_mono_semibold.ttf</string>
+		<string>outfit_bold.ttf</string>
+		<string>outfit_medium.ttf</string>
+		<string>outfit_regular.ttf</string>
+		<string>outfit_semibold.ttf</string>
+		<string>strideway_sans_bold_italic.ttf</string>
+	</array>
 	<key>UILaunchScreen</key>
 	<dict/>
 	<key>UISupportedInterfaceOrientations</key>

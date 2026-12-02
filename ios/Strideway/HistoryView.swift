@@ -77,7 +77,7 @@ struct RideDetail: View {
                 Label(ride.displayName, systemImage: ride.sport.icon).font(.title2.bold())
                 Text(ride.started, format: .dateTime.weekday(.wide).day().month(.wide).year().hour().minute())
                 RideMetrics(meters: ride.meters, elapsed: ride.elapsed, moving: ride.moving)
-                LabeledContent("Laju rata-rata aktif", value: ride.elapsed > 0 ? RideFormat.number(ride.meters / ride.elapsed * 3.6) + " km/jam" : "—")
+                LabeledContent("Kecepatan rata-rata", value: RideFormat.number(ride.averageSpeedKMH) + " km/jam")
                 LabeledContent("Laju maks.", value: ride.maxSpeed.map { RideFormat.number($0 * 3.6) + " km/jam" } ?? "Belum diketahui")
                 LabeledContent("Total naik", value: RideFormat.ascent(ride.ascentMeters))
             }

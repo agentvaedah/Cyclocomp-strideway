@@ -3,11 +3,13 @@ import SwiftUI
 
 @main
 struct StridewayApp: App {
+    @AppStorage("appearance.theme") private var theme = AppTheme.system
     var body: some Scene {
         WindowGroup {
             RecorderRoot()
                 .environment(\.locale, Locale(identifier: "id_ID"))
-                .preferredColorScheme(.dark)
+                .preferredColorScheme(theme.scheme)
+                .font(BrandFont.body)
         }
     }
 }
@@ -15,6 +17,8 @@ struct StridewayApp: App {
 private struct RecorderRoot: View {
     @State private var recorder: Recorder?
     @State private var failed = false
+    @State private var splash = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var nav = AppNav()
     @AppStorage("record.autoLock") private var autoLock = false
     @Environment(\.scenePhase) private var phase
@@ -24,17 +28,21 @@ private struct RecorderRoot: View {
             if let recorder {
                 TabView(selection: $nav.tab) {
                     HomeView(journal: recorder.journal)
-                        .tabItem { Label("Beranda", systemImage: "house") }.tag(AppTab.home)
+                        .toolbar(.hidden, for: .tabBar).tag(AppTab.home)
                     RoutesView(journal: recorder.journal)
-                        .tabItem { Label("Peta", systemImage: "map") }.tag(AppTab.routes)
+                        .toolbar(.hidden, for: .tabBar).tag(AppTab.routes)
                     RecordingView(recorder: recorder)
-                        .tabItem { Label("Rekam", systemImage: "record.circle") }.tag(AppTab.record)
+                        .toolbar(.hidden, for: .tabBar).tag(AppTab.record)
                     TrainingView(journal: recorder.journal)
-                        .tabItem { Label("Latihan", systemImage: "figure.run") }.tag(AppTab.training)
+                        .toolbar(.hidden, for: .tabBar).tag(AppTab.training)
                     ProfileView(journal: recorder.journal)
-                        .tabItem { Label("Profil", systemImage: "person.crop.circle") }.tag(AppTab.profile)
+                        .toolbar(.hidden, for: .tabBar).tag(AppTab.profile)
                 }
-                .allowsHitTesting(!nav.locked).accessibilityHidden(nav.locked)
+                .safeAreaInset(edge: .bottom, spacing: 0) {
+                    StridewayTabBar(selection: $nav.tab, recording: recorder.journal.isRecording)
+                }
+                .allowsHitTesting(!nav.locked && !splash).accessibilityHidden(nav.locked || splash)
+                .overlay { if splash { LaunchSplash { splash = false } } }
                 .overlay { if nav.locked { TouchShield { nav.locked = false } } }
                 .sheet(isPresented: $nav.coach) { CoachView(journal: recorder.journal) }
                 .onChange(of: recorder.journal.isRecording) { _, active in
@@ -74,18 +82,13 @@ private struct RecorderRoot: View {
             else if let raw = UserDefaults.standard.string(forKey: "athlete.defaultSport"), let sport = Sport(rawValue: raw) {
                 try journal.configure(SessionPlan(sport: sport))
             }
+            splash = journal.ride == nil && !reduceMotion
             recorder = Recorder(journal: journal)
             failed = false
         } catch {
             failed = true
         }
     }
-}
-
-extension Color {
-    static let signal = Color(red: 1, green: 79 / 255, blue: 0)
-    static let ink = Color(red: 10 / 255, green: 10 / 255, blue: 11 / 255)
-    static let panel = Color(red: 21 / 255, green: 22 / 255, blue: 26 / 255)
 }
 
 enum RideFormat {

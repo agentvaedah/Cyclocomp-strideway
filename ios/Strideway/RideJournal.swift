@@ -22,6 +22,7 @@ final class Ride: Identifiable {
     var ascentMeters: Double?
     var maxSpeed: Double?
     var sport: Sport { sportRaw.flatMap(Sport.init(rawValue:)) ?? .ride }
+    var averageSpeedKMH: Double { moving > 0 ? meters / moving * 3.6 : 0 }
     var displayName: String { title ?? (sport == .ride ? "Perjalanan sepeda" : "Aktivitas lari") }
 
     init(started: Date) {

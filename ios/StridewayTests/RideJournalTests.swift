@@ -27,6 +27,15 @@ final class RideJournalTests: XCTestCase {
                            clock: clock.advanced(by: .seconds(seconds)))
     }
 
+    func testAverageSpeedUsesMovingTimeLikeAndroid() {
+        let ride = Ride(started: origin)
+        ride.elapsed = 3600
+        ride.meters = 10000
+        XCTAssertEqual(ride.averageSpeedKMH, 0)
+        ride.moving = 1800
+        XCTAssertEqual(ride.averageSpeedKMH, 20)
+    }
+
     func testBatchPeakIsIndependentOfDisplayExpiryAndGeometryThreshold() throws {
         let journal = try store()
         try journal.begin(at: origin, clock: clock)
