@@ -61,8 +61,10 @@ import XCTest
         let start = Date.now
         _ = guidance.update(along:0,away:60,at:start)
         XCTAssertFalse(guidance.offRoute)
-        XCTAssertEqual(guidance.update(along:0,away:60,at:start.addingTimeInterval(5)),"Keluar rute.")
-        XCTAssertEqual(guidance.update(along:0,away:4,at:start.addingTimeInterval(8)),"Kembali di rute.")
+        XCTAssertEqual(guidance.update(along:0,away:60,at:start.addingTimeInterval(9)),"Keluar rute.")
+        XCTAssertFalse(guidance.needsNewRoute(at: start.addingTimeInterval(15)))
+        XCTAssertTrue(guidance.needsNewRoute(at: start.addingTimeInterval(19)))
+        XCTAssertEqual(guidance.update(along:0,away:4,at:start.addingTimeInterval(21)),"Kembali di rute.")
         guard case .heart(164) = SportMeasurement.parse("2A37",Data([1,164,0])),
               case .power(260) = SportMeasurement.parse("2A63",Data([0,0,4,1])),
               case .crank(3,1024) = SportMeasurement.parse("2A5B",Data([2,3,0,0,4])) else {

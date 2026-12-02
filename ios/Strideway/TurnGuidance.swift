@@ -23,7 +23,8 @@ struct RouteTurn: Codable {
 struct TurnGuidance {
     struct Cue { let position: Double; let words: String }
     let cues: [Cue]
-    private(set) var offRoute = false
+    private var warnedAt: Date?
+    var offRoute: Bool { warnedAt != nil }
     private var farSince: Date?
     private var spoken = Set<String>()
 
@@ -59,10 +60,10 @@ struct TurnGuidance {
         }
     }
     func needsNewRoute(at time: Date) -> Bool {
-        offRoute && farSince.map { time.timeIntervalSince($0) >= 15 } == true
+        warnedAt.map { time.timeIntervalSince($0) >= 10 } == true
     }
 
-    mutating func resetFix() { farSince = nil; offRoute = false }
+    mutating func resetFix() { farSince = nil; warnedAt = nil }
     func next(at progress: Double) -> Cue? {
         var lower = 0, upper = cues.count
         while lower < upper {
@@ -75,11 +76,11 @@ struct TurnGuidance {
         if away > 50 {
             if farSince == nil { farSince = time }
             if !offRoute, let since = farSince, time.timeIntervalSince(since) >= 5 {
-                offRoute = true; return "Keluar rute."
+                warnedAt = time; return "Keluar rute."
             }
         } else {
             farSince = nil
-            if offRoute && away < 30 { offRoute = false; return "Kembali di rute." }
+            if offRoute && away < 30 { warnedAt = nil; return "Kembali di rute." }
         }
         guard !offRoute, let cue = next(at: along), cue.position-along <= 200 else { return nil }
         let now = cue.position-along <= 30
