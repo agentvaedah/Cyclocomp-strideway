@@ -5,6 +5,20 @@
 	};
 	objectVersion = 77;
 	objects = {
+        A9C03CD51100000000000001 /* MapLibre distribution */ = {
+            isa = XCRemoteSwiftPackageReference;
+            repositoryURL = "https://github.com/maplibre/maplibre-gl-native-distribution.git";
+            requirement = { kind = exactVersion; version = 6.17.1; };
+        };
+        A9C03CD51100000000000002 /* MapLibre */ = {
+            isa = XCSwiftPackageProductDependency;
+            package = A9C03CD51100000000000001;
+            productName = MapLibre;
+        };
+        A9C03CD51100000000000003 /* MapLibre in Frameworks */ = {
+            isa = PBXBuildFile;
+            productRef = A9C03CD51100000000000002;
+        };
 		E20609128BE34B268B1C1700 /* Project Debug */ = {
 			isa = XCBuildConfiguration;
 			name = Debug;
@@ -46,6 +60,7 @@
 		};
 		985959785319747668373CC6 /* Project */ = {
 			isa = PBXProject;
+			packageReferences = (A9C03CD51100000000000001,);
 			buildConfigurationList = 9CFF64D8AE28E83EB00193AA /* Project configurations */;
 			developmentRegion = id;
 			knownRegions = (
@@ -155,7 +170,7 @@
 		1D8283BE581B7A6F9EABEA6B /* Strideway Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
-			files = ();
+			files = (A9C03CD51100000000000003,);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		ED1CE4ED8292BC81A5C4E3F2 /* Strideway Resources */ = {
@@ -178,6 +193,7 @@
 				97115DFB696E29BDBC2FED51 /* App sources */,
 			);
 			name = Strideway;
+			packageProductDependencies = (A9C03CD51100000000000002,);
 			productName = Strideway;
 			productReference = 9ACBFB0EB5247CA82D7C891B /* Strideway.app */;
 			productType = "com.apple.product-type.application";
