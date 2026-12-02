@@ -76,6 +76,7 @@ final class RideJournal {
     private(set) var ride: Ride?
     private(set) var path: [TrackSegment] = []
     private(set) var plan = SessionPlan()
+    private(set) var planRevision = UUID()
     private(set) var matcher: RouteMatcher?
     private(set) var plannedPath: [TrackSegment] = []
     private var filter = TrackFilter()
@@ -100,6 +101,7 @@ final class RideJournal {
         guard restoring || ride == nil else { throw StrideError("Simpan sesi yang sedang berjalan sebelum mengganti pilihan.") }
         plan = next
         plannedPath = next.route?.sections ?? []
+        planRevision = UUID()
         matcher = next.route.map { RouteMatcher($0.samples) }
     }
 

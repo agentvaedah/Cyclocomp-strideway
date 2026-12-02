@@ -100,6 +100,7 @@ struct RecordingView: View {
                 TrackMap(segments: journal.path, follow: true,
                          emptyMessage: journal.isRecording ? "Menunggu titik GPS" : "Lintasan muncul saat merekam",
                          planned: journal.plannedPath)
+                    .id(journal.planRevision)
                     .frame(height: 204)
                 if journal.ride != nil {
                     LabeledContent("Elevasi saat ini", value: RideFormat.ascent(journal.ride?.lastAltitude))

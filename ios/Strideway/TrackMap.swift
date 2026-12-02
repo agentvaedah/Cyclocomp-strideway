@@ -12,7 +12,7 @@ struct TrackMap: View {
     var body: some View {
         Group {
             if latest != nil || !planned.isEmpty {
-                Map(position: $position, interactionModes: follow ? [] : .all) {
+                Map(position: $position, interactionModes: follow && latest != nil ? [] : .all) {
                     ForEach(planned) { segment in
                         if segment.coordinates.count > 1 {
                             MapPolyline(coordinates: segment.coordinates)
@@ -51,6 +51,8 @@ struct TrackMap: View {
     private func center() {
         if follow, let latest {
             position = .region(MKCoordinateRegion(center: latest, latitudinalMeters: 600, longitudinalMeters: 600))
+        } else if latest == nil {
+            position = .automatic
         }
     }
 }
