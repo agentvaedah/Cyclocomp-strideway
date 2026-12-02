@@ -24,7 +24,7 @@ struct RoadRouter {
         struct Collection: Decodable {
             struct Feature: Decodable {
                 struct Geometry: Decodable { let type: String; let coordinates: [[Double]] }
-                struct Properties: Decodable { let voicehints: [[Double]]? }
+                struct Properties: Decodable { let voicehints: [[Double]]?; let messages: [[String]]? }
                 let properties: Properties?
                 let geometry: Geometry
             }
@@ -47,6 +47,22 @@ struct RoadRouter {
             guard row.count >= 2, row.prefix(3).allSatisfy({ abs($0) <= 1_000_000 }) else { return nil }
             return RouteTurn(hint: row.prefix(3).map(Int.init), count: points.count)
         }
-        return RouteShape(name: "Rute \(sport.title.lowercased())", sport: sport, samples: points, stops: stops, source: "BRouter", turns: turns)
+        return RouteShape(name: "Rute \(sport.title.lowercased())", sport: sport, samples: points, stops: stops, source: "BRouter", pavedFraction: Self.pavedFraction(feature.properties?.messages), turns: turns)
     }
+    private static func pavedFraction(_ table: [[String]]?) -> Double? {
+        guard let table, let header = table.first, let distance = header.firstIndex(of: "Distance"),
+              let tags = header.firstIndex(of: "WayTags") else { return nil }
+        let surfaces: Set = ["asphalt","concrete","paved","paving_stones","sett","concrete:plates","concrete:lanes"]
+        var total = 0.0, paved = 0.0, tagged = false
+        for row in table.dropFirst() where row.indices.contains(max(distance,tags)) {
+            guard let length = Double(row[distance]), length.isFinite && length > 0 else { continue }
+            total += length
+            if let surface = row[tags].split(separator: " ").first(where: { $0.hasPrefix("surface=") }) {
+                tagged = true
+                if surfaces.contains(String(surface.dropFirst(8))) { paved += length }
+            }
+        }
+        return tagged && total > 0 ? paved / total : nil
+    }
+
 }

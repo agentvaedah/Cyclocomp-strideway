@@ -59,9 +59,10 @@ struct ActivityHistorySections: View {
     }
 }
 
-private struct GPXDocument: FileDocument {
+private struct ActivityDocument: FileDocument {
     static let type = UTType(filenameExtension: "gpx") ?? UTType(importedAs: "id.web.strideway.gpx")
-    static var readableContentTypes: [UTType] { [type] }
+    static let tcx = UTType(filenameExtension: "tcx") ?? UTType(importedAs: "id.web.strideway.tcx")
+    static var readableContentTypes: [UTType] { [type,tcx] }
     var data: Data
     init(_ data: Data) { self.data = data }
     init(configuration: ReadConfiguration) throws { data = configuration.file.regularFileContents ?? Data() }
@@ -79,9 +80,11 @@ struct RideDetail: View {
     @State private var message: String?
     @State private var rename = false
     @State private var title = ""
+    @AppStorage("privacy.zone") private var zone = Data()
     @State private var deleting = false
-    @State private var document: GPXDocument?
+    @State private var document: ActivityDocument?
     @State private var exporting = false
+    @State private var exportType = ActivityDocument.type
 
     var body: some View {
         List {
@@ -92,6 +95,7 @@ struct RideDetail: View {
                 LabeledContent("Kecepatan rata-rata", value: RideFormat.number(ride.averageSpeedKMH) + " km/jam")
                 LabeledContent("Laju maks.", value: ride.maxSpeed.map { RideFormat.number($0 * 3.6) + " km/jam" } ?? "Belum diketahui")
                 LabeledContent("Total naik", value: RideFormat.ascent(ride.ascentMeters))
+                if let hr = ride.averageHR { LabeledContent("HR rata-rata", value: RideFormat.number(hr,digits: 0) + " bpm") }
             }
             Section("Lintasan") {
                 TrackMap(segments: segments, follow: false, emptyMessage: "Tanpa titik GPS").frame(height: 250)
@@ -101,22 +105,30 @@ struct RideDetail: View {
                 Button("Ganti judul") { title = ride.displayName; rename = true }
                 Button("Simpan sebagai rute") { saveRoute() }.disabled(samples.count < 2)
                 Button("Ekspor GPX") {
-                    document = GPXDocument(TrackDocuments.gpx(name: ride.displayName, samples: samples, sport: ride.sport))
+                    exportType = ActivityDocument.type
+                    document = ActivityDocument(TrackDocuments.gpx(name: ride.displayName, samples: samples, sport: ride.sport))
                     exporting = true
+                }.disabled(samples.isEmpty)
+                Button("Ekspor TCX") {
+                    do {
+                        document = try ActivityDocument(TrackDocuments.tcx(ride: ride, samples: samples))
+                        exportType = ActivityDocument.tcx
+                        exporting = true
+                    } catch { message = error.localizedDescription }
                 }.disabled(samples.isEmpty)
                 Button("Hapus aktivitas", role: .destructive) { deleting = true }
                 if let message { Text(message) }
             }
         }
         .navigationTitle("Detail aktivitas").navigationBarTitleDisplayMode(.inline)
-        .task {
+        .task(id: zone) {
             do {
-                samples = try journal.samples(for: ride)
+                samples = try journal.visibleSamples(for: ride, zone: zone)
                 stats = RouteStats(samples)
                 segments = RouteShape(name: "", sport: ride.sport, samples: samples, stops: [], source: "").sections
             } catch { message = "Lintasan gagal dibaca." }
         }
-        .fileExporter(isPresented: $exporting, document: document, contentType: GPXDocument.type,
+        .fileExporter(isPresented: $exporting, document: document, contentType: exportType,
                       defaultFilename: "Strideway-" + String(ride.id.uuidString.prefix(8))) { result in
             if case .failure(let error) = result { message = error.localizedDescription }
         }

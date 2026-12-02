@@ -144,6 +144,16 @@ final class RideJournal {
         }
     }
 
+    func visibleSamples(for ride: Ride, zone: Data) throws -> [GeoSample] {
+        let points = try samples(for: ride)
+        return PrivacyZone.decode(zone)?.trim(points) ?? points
+    }
+
+    func visiblePath(for ride: Ride, zone: Data) throws -> [TrackSegment] {
+        if zone.isEmpty { return try path(for: ride) }
+        return try RouteShape(name: "", sport: ride.sport, samples: visibleSamples(for: ride, zone: zone), stops: [], source: "").sections
+    }
+
     func path(for ride: Ride) throws -> [TrackSegment] {
         let id = ride.id
         let query = FetchDescriptor<TrackPoint>(predicate: #Predicate { $0.rideID == id },

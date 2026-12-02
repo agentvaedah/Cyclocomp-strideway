@@ -104,6 +104,7 @@ private struct AthleteSettings: View {
                     ForEach(AppTheme.allCases, id: \.self) { Text($0.rawValue).tag($0) }
                 }
             }
+            NavigationLink("Privacy Zone") { PrivacySettings() }
             NavigationLink("Perangkat Bluetooth") { DeviceSettings() }
             NavigationLink("Tes FTP dan zona HR/daya") { ZoneSettings() }
             Section("Rekam") { Toggle("Kunci sentuhan saat mulai", isOn: $lock); Toggle("Suara belokan dan interval", isOn: $voice) }

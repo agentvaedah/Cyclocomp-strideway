@@ -1,3 +1,4 @@
+import Charts
 import SwiftData
 import SwiftUI
 
@@ -67,6 +68,7 @@ struct HomeView: View {
                     }.strideCard()
                     eventCard
                     trainingCard
+                    Button { nav.coach = true } label: { Label("AI Coach", systemImage: "message") }.strideCard()
                     InsightCarousel(rides: rides)
                     MonthlyChallenges(rides: rides)
                     Text("Aktivitas").font(BrandFont.heading)
@@ -165,6 +167,18 @@ struct HomeView: View {
                 Text(RideFormat.number(daily.reduce(0,+), digits: 0)).font(BrandFont.figure)
                 Text("TRIMP").font(BrandFont.label).foregroundStyle(Color.signal)
             }
+            if let last = fit.last, !rides.isEmpty {
+                HStack {
+                    BrandMetric(label: "Fitness", value: RideFormat.number(last.fitness))
+                    BrandMetric(label: "Fatigue", value: RideFormat.number(last.fatigue))
+                    BrandMetric(label: "Form", value: RideFormat.number(last.form))
+                }
+                Chart(fit) { day in
+                    LineMark(x: .value("Hari",day.day), y: .value("Nilai",day.fitness)).foregroundStyle(by: .value("Seri","Fitness"))
+                    LineMark(x: .value("Hari",day.day), y: .value("Nilai",day.fatigue)).foregroundStyle(by: .value("Seri","Fatigue"))
+                    LineMark(x: .value("Hari",day.day), y: .value("Nilai",day.form)).foregroundStyle(by: .value("Seri","Form"))
+                }.frame(height: 120).accessibilityLabel("Beban latihan dalam 42 hari terakhir")
+            }
             Text("Estimasi saat data HR tidak tersedia").font(BrandFont.label).foregroundStyle(Color.muted)
             HStack {
                 ForEach(days.indices, id: \.self) { i in
@@ -214,6 +228,7 @@ private struct ActivityFeedCard: View {
     let ride: Ride
     let journal: RideJournal
     @State private var path: [TrackSegment] = []
+    @AppStorage("privacy.zone") private var zone = Data()
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             RideRow(ride: ride)
@@ -221,6 +236,6 @@ private struct ActivityFeedCard: View {
                 TrackMap(segments: path, follow: false, emptyMessage: "").frame(height: 190)
                     .allowsHitTesting(false).accessibilityHidden(true)
             }
-        }.strideCard().task(id: ride.id) { path = (try? journal.path(for: ride)) ?? [] }
+        }.strideCard().task(id: zone) { path = (try? journal.visiblePath(for: ride, zone: zone)) ?? [] }
     }
 }

@@ -3,8 +3,9 @@ import SwiftData
 import SwiftUI
 
 struct RoutesView: View {
+    private struct HeatKey: Equatable { let zone: Data; let ids: [UUID] }
     private enum Sheet: String, Identifiable {
-        case routes, planner, layers, weather, imported, elevation
+        case routes, planner, layers, weather, imported, elevation, ai
         var id: Self { self }
     }
     let journal: RideJournal
@@ -15,6 +16,7 @@ struct RoutesView: View {
     @AppStorage("map.base") private var base = BaseMap.standard
     @AppStorage("map.lanes") private var lanes = false
     @AppStorage("map.poi") private var poi = true
+    @AppStorage("privacy.zone") private var zone = Data()
     @State private var personal = false
     @State private var heat: [TrackSegment] = []
     @State private var visible = [TrackSegment]()
@@ -76,6 +78,7 @@ struct RoutesView: View {
                             mapButton("Rute") { sheet = .routes }
                             mapButton("Rencana rute") { sheet = .planner }
                             mapButton("Impor") { importing = true }
+                            mapButton("AI Route") { sheet = .ai }
                         }
                     }.scrollIndicators(.hidden)
                     Spacer()
@@ -102,6 +105,10 @@ struct RoutesView: View {
                     }
                 }.padding(12)
             }.toolbar(.hidden, for: .navigationBar)
+            .task(id: personal ? HeatKey(zone: zone, ids: rides.map(\.id)) : nil) {
+                heat = personal ? rides.flatMap { (try? journal.visiblePath(for: $0,zone: zone)) ?? [] } : []
+                revision = UUID()
+            }
             .onChange(of: sport) { _,current in
                 plannerSeed?.sport = current
                 if drawing { refreshDrawing() }
@@ -125,6 +132,10 @@ struct RoutesView: View {
 
     @ViewBuilder private func modal(_ value: Sheet) -> some View {
         switch value {
+        case .ai:
+            AIRouteView(sport: sport) { shape in
+                imported = shape; draftName = shape.name; sheet = .imported
+            }
         case .planner:
             PlannerView(initial: plannerSeed ?? .init(name: "", sport: sport, samples: [], stops: [], source: ""))
         case .weather:
@@ -163,10 +174,7 @@ struct RoutesView: View {
                     if base == .standard { Toggle("Tempat menarik", isOn: $poi) }
                     Toggle("Jalur sepeda CyclOSM", isOn: $lanes)
                     Toggle("Heatmap pribadi", isOn: $personal)
-                        .onChange(of: personal) { _,show in
-                            heat = show ? rides.flatMap { (try? journal.path(for: $0)) ?? [] } : []
-                            revision = UUID()
-                        }
+
                 }.navigationTitle("Lapisan peta").toolbar { Button("Tutup") { sheet = nil } }
             }.presentationDetents([.medium,.large])
         case .imported:

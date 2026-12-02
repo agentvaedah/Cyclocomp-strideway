@@ -8,6 +8,7 @@ struct TrainingView: View {
     @Environment(AppNav.self) private var nav
     @State private var create = false
     @State private var selected: Workout?
+    @State private var libraryTab = false
     @State private var sport: Sport = .ride
     @State private var level = 0
     @State private var showPast = false
@@ -15,6 +16,11 @@ struct TrainingView: View {
     var body: some View {
         NavigationStack {
             List {
+                Text("Latihan").font(BrandFont.title).listRowBackground(Color.ink)
+                Picker("Bagian latihan", selection: $libraryTab) {
+                    Text("Rencana").tag(false); Text("Sesi").tag(true)
+                }.pickerStyle(.segmented)
+                if !libraryTab {
                 Section("Rencana saya") {
                     if let plan = plans.first {
                         Text(plan.goal).font(.headline)
@@ -41,6 +47,7 @@ struct TrainingView: View {
                     }
                     Button(plans.isEmpty ? "Buat rencana latihan" : "Ganti rencana latihan") { create = true }
                 }
+                } else {
                 Section("Pustaka sesi") {
                     Picker("Olahraga", selection: $sport) { ForEach(Sport.allCases) { Text($0.title).tag($0) } }
                     Picker("Level", selection: $level) {
@@ -54,10 +61,11 @@ struct TrainingView: View {
                         }
                     }
                 }
+                }
                 NavigationLink("Tes FTP dan zona") { ZoneSettings() }
                 Button { nav.coach = true } label: { Label("Tanya AI Coach", systemImage: "message") }
             }
-            .navigationTitle("Latihan")
+            .scrollContentBackground(.hidden).background(Color.ink).navigationBarTitleDisplayMode(.inline)
             .sheet(isPresented: $create) { PlanEditor(oldPlans: plans) }
             .sheet(item: $selected) { WorkoutDetail(workout: $0, journal: journal) }
         }
@@ -75,6 +83,11 @@ private struct PlanEditor: View {
     @State private var date = Calendar.current.date(byAdding: .weekOfYear, value: 4, to: .now)!
     @State private var days: Set<Int> = [3, 5, 7]
     @State private var error: String?
+    @AppStorage("coach.model") private var model = "openrouter/free"
+    @State private var consent: CoachRequest?
+    @State private var keys = false
+    @State private var generating: Task<Void,Never>?
+    @State private var proposed: [ScheduledWorkout]?
     private let names = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"]
 
     var body: some View {
@@ -96,10 +109,25 @@ private struct PlanEditor: View {
                         }))
                     }
                 }
+                Section("Rencana AI opsional") {
+                    Button("Tinjau permintaan AI") { previewAI() }.disabled(generating != nil || days.isEmpty || name.isEmpty)
+                    if generating != nil { ProgressView("Menunggu OpenRouter…") }
+                    if let proposed {
+                        Text("Usulan untuk " + String(proposed.count) + " sesi").font(BrandFont.heading)
+                        ForEach(proposed.prefix(6)) { day in Text(day.date.formatted(.dateTime.day().month()) + " · " + day.workout.title) }
+                        Button("Simpan usulan AI") { persist(proposed) }
+                    }
+                }
                 if !oldPlans.isEmpty { Text("Menyimpan akan mengganti jadwal saat ini. Aktivitas yang sudah direkam tetap tersimpan.").font(.footnote) }
                 if let error { Text(error) }
             }
             .navigationTitle("Rencana latihan")
+            .onChange(of: inputs) { proposed = nil; generating?.cancel() }
+            .onDisappear { generating?.cancel() }
+            .sheet(isPresented: $keys) { CoachSettings() }
+            .sheet(item: $consent) { payload in
+                ProviderConsent(payload: payload, additional: nil) { consent = nil; generateAI(payload) }
+            }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Batal") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
@@ -108,9 +136,47 @@ private struct PlanEditor: View {
             }
         }
     }
-    private func save() {
+    private var inputs: String {
+        [name,sport.rawValue,String(level),String(focus),String(date.timeIntervalSince1970),days.sorted().map(String.init).joined(separator:",")].joined(separator:" · ")
+    }
+    private func schedule() throws -> [ScheduledWorkout] {
+        try TrainingPlan.generate(from: .now, until: date, weekdays: days, level: level, sport: sport, focus: focus)
+    }
+    private func previewAI() {
         do {
-            let sessions = try TrainingPlan.generate(from: .now, until: date, weekdays: days, level: level, sport: sport, focus: focus)
+            guard try CoachCredential.read() != nil else { keys = true; return }
+            _ = try schedule()
+            consent = CoachRequest(model: model, content: """
+            Rancang siklus periodisasi \(sport.title) untuk target \(name.prefix(160)), tanggal \(date.formatted(date:.numeric,time:.omitted)), level \(level), \(days.count) kali per minggu, fokus \(focus == 0 ? "daya tahan" : "kecepatan"). Kembalikan hanya JSON {"cycle":[2,0,3,0]} dengan 2–12 nomor sesi berurutan: 0 pemulihan, 1 interval, 2 daya tahan, 3 tempo. Aplikasi mengulang siklus pada hari pilihan dan meringankan pekan pemulihan serta menjelang lomba.
+            """)
+        } catch { self.error = error.localizedDescription }
+    }
+    private func generateAI(_ payload: CoachRequest) {
+        struct PlanReply: Decodable { let cycle: [Int] }
+        proposed = nil; error = nil
+        generating = Task {
+            defer { generating = nil }
+            do {
+                guard let key = try CoachCredential.read() else { throw StrideError("Kunci belum tersedia.") }
+                let text = try await CoachService().send(payload,key:key)
+                let cycle = try CoachRequest.decode(PlanReply.self,from:text).cycle
+                guard (2...12).contains(cycle.count), cycle.allSatisfy({ (0...3).contains($0) }) else { throw StrideError("Siklus usulan tidak valid.") }
+                try Task.checkCancellation()
+                let calendar = Calendar.current
+                proposed = try schedule().enumerated().map { i,day in
+                    let week = max(0,calendar.dateComponents([.day],from:.now,to:day.date).day ?? 0)/7
+                    let left = calendar.dateComponents([.day],from:day.date,to:date).day ?? 0
+                    let kind = week % 4 == 3 || left < 5 ? 0 : cycle[i % cycle.count]
+                    return ScheduledWorkout(date:day.date,workout:Workout.build(kind:kind,sport:sport,level:level,progression:week%4))
+                }
+            } catch { if !Task.isCancelled { self.error = error.localizedDescription } }
+        }
+    }
+    private func save() {
+        do { persist(try schedule()) } catch { self.error = error.localizedDescription }
+    }
+    private func persist(_ sessions: [ScheduledWorkout]) {
+        do {
             let plan = try TrainingPlan(goal: String(name.prefix(160)), deadline: date, sessions: sessions)
             try context.transaction {
                 for old in oldPlans { context.delete(old) }

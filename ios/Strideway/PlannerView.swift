@@ -14,7 +14,23 @@ struct PlannerView: View {
     @State private var coordinate = ""
     @State private var query = ""
     @State private var places: [MKMapItem] = []
-    @State private var option = 0
+    private struct Option: Identifiable {
+        let id: Int
+        let shape: RouteShape
+        let stats: RouteStats
+    }
+    @State private var options: [Option] = []
+    @State private var chosen = 0
+    @State private var sort = "Jarak"
+    private var ranked: [Option] {
+        options.sorted { a,b in
+            switch sort {
+            case "Aspal": return (a.shape.pavedFraction ?? -1) > (b.shape.pavedFraction ?? -1)
+            case "Tanjakan": return (a.stats.ascent ?? .infinity) < (b.stats.ascent ?? .infinity)
+            default: return a.stats.meters < b.stats.meters
+            }
+        }
+    }
     @State private var request: Task<Void, Never>?
     @State private var error: String?
 
@@ -84,8 +100,17 @@ struct PlannerView: View {
                     if stops.count >= 2 { Button("Balik urutan") { stops.reverse() } }
                 }
                 Section {
-                    Picker("Pilihan jalan", selection: $option) {
-                        Text("Utama").tag(0); Text("Alternatif 1").tag(1); Text("Alternatif 2").tag(2)
+                    if options.count > 1 {
+                        Picker("Urutkan", selection: $sort) {
+                            ForEach(["Jarak","Tanjakan","Aspal"], id: \.self) { Text($0).tag($0) }
+                        }.pickerStyle(.segmented)
+                        ForEach(ranked) { value in
+                            Button { choose(value) } label: {
+                                Label(RideFormat.km(value.stats.meters) + " · " + RideFormat.ascent(value.stats.ascent) + " · aspal " +
+                                      (value.shape.pavedFraction.map { RideFormat.number($0*100,digits:0) + "%" } ?? "—"),
+                                      systemImage: value.id == chosen ? "checkmark.circle.fill" : "circle")
+                            }
+                        }
                     }
                     Button { calculate() } label: { Label("Hitung rute jalan", systemImage: "arrow.triangle.turn.up.right.diamond") }
                         .disabled(stops.count < 2 || request != nil)
@@ -106,7 +131,7 @@ struct PlannerView: View {
             }
             .navigationTitle("Rencanakan rute").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Tutup") { dismiss() } } }
-            .onChange(of: stops) { invalidate() }.onChange(of: sport) { invalidate() }.onChange(of: option) { invalidate() }
+            .onChange(of: stops) { invalidate() }.onChange(of: sport) { invalidate() }
             .onDisappear { request?.cancel() }
         }
     }
@@ -142,27 +167,44 @@ struct PlannerView: View {
     private func invalidate() {
         request?.cancel()
         request = nil
+        options = []
         route = nil
         stats = nil
         error = nil
     }
     private func calculate() {
         invalidate()
-        let waypoints = stops, activity = sport, choice = option
+        let waypoints = stops, activity = sport
         request = Task {
             do {
-                let shape = try await RoadRouter().calculate(stops: waypoints, sport: activity, alternative: choice)
+                let router = RoadRouter()
+                for i in 0..<3 {
+                    let shape: RouteShape
+                    do { shape = try await router.calculate(stops: waypoints, sport: activity, alternative: i) }
+                    catch { if i == 0 { throw error }; break }
+                    try Task.checkCancellation()
+                    let candidate = Option(id:i, shape:shape, stats:RouteStats(shape.samples))
+                    let duplicate = options.contains { existing in
+                        guard abs(existing.stats.meters-candidate.stats.meters) <= max(50,candidate.stats.meters*0.01) else { return false }
+                        let old = existing.shape.samples, new = shape.samples
+                        return (0...10).allSatisfy { old[$0*(old.count-1)/10].meters(to:new[$0*(new.count-1)/10]) < 100 }
+                    }
+                    if !duplicate {
+                        options.append(candidate)
+                        if options.count == 1 { choose(candidate) }
+                    }
+                }
                 try Task.checkCancellation()
-                route = shape
-                stats = RouteStats(shape.samples)
-                position = .automatic
-                if name.isEmpty { name = shape.name }
             } catch {
                 if Task.isCancelled { return }
                 self.error = "Rute belum tersedia. Periksa internet atau ubah titik singgah. \(error.localizedDescription)"
             }
             request = nil
         }
+    }
+    private func choose(_ value: Option) {
+        chosen = value.id; route = value.shape; stats = value.stats; position = .automatic
+        if name.isEmpty { name = value.shape.name }
     }
     private func save() {
         guard var shape = route else { return }

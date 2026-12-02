@@ -1,38 +1,42 @@
 # Strideway untuk iPhone
 
-Aplikasi SwiftUI untuk iPhone dengan iOS 17 atau lebih baru. SwiftData menyimpan rute, aktivitas, jadwal latihan dan garasi di perangkat. Beranda, Peta, Rekam, Latihan dan Profil dapat dibuka dari bilah tab. AI Coach dapat dibuka dari Beranda, Latihan atau Profil.
+Aplikasi SwiftUI untuk iPhone dengan iOS 17 atau lebih baru. SwiftData menyimpan rute, aktivitas, jadwal latihan dan garasi di perangkat. Beranda, Peta, Rekam, Latihan dan You dapat dibuka dari bilah tab. AI Coach dapat dibuka dari Beranda, Latihan atau You.
 
 ## Alur dari rute sampai riwayat
 
-1. Buka **Peta → Rencanakan rute**. Ketuk peta, cari tempat atau masukkan lintang dan bujur desimal. Urutkan titik dengan panah atau balik arah. Pilih Sepeda/Lari dan hitung melalui BRouter, lalu beri nama dan simpan. **Impor GPX, TCX atau FIT** juga menerima berkas lokal langsung. Dokumen dibatasi 12 MiB dan 60.000 titik. Garis tidak menyambung antarsegmen impor.
+1. Buka **Peta → Rencana rute**. Ketuk peta, cari tempat atau masukkan lintang dan bujur desimal. Urutkan titik dengan panah atau balik arah. Pilih Sepeda/Lari dan hitung melalui BRouter, lalu beri nama dan simpan. **Impor GPX, TCX atau FIT** juga menerima berkas lokal langsung. Dokumen dibatasi 12 MiB dan 60.000 titik. Garis tidak menyambung antarsegmen impor.
 2. Di **Beranda**, pilih salah satu rute sebagai event. Atur kecepatan target, waktu berhenti dan COT. Estimasi selesai adalah jarak dibagi kecepatan, ditambah berhenti. **Rekam event ini** memasang rute di Rekam. Pilihan event Beranda tetap tersimpan ketika Rekam memakai rute lain.
 3. Di **Latihan**, buat jadwal dari tujuan, level, tanggal dan hari latihan. Buka sesi dan pilih **Pakai latihan di Rekam**. Rute dengan olahraga sama tetap terpasang. Memilih olahraga berbeda melepaskan pilihan yang tidak cocok.
-4. Di **Rekam**, mulai ketika siap. Garis putus-putus menunjukkan rute rencana, garis jingga menunjukkan lintasan GPS. Jarak ke jalur di atas 75 m memunculkan informasi di luar rute. Kunci sentuhan dapat dibuka dengan menahan dua detik atau tindakan aksesibilitas VoiceOver. Interval mengikuti durasi aktif. COT mengikuti jam sejak start termasuk jeda dan interupsi.
-5. Selesaikan perjalanan. Di **Profil → Riwayat aktivitas**, cari judul atau olahraga, filter berdasarkan waktu, buka lintasan dan profil elevasi, simpan sebagai rute, atau ekspor GPX ke Files. **Garasi sepeda** memakai aktivitas sepeda selesai untuk memperbarui kilometer komponen.
+4. Di **Rekam**, mulai ketika siap. Garis putus-putus menunjukkan rute rencana, garis jingga menunjukkan lintasan GPS. Jarak ke jalur di atas 50 m selama 5 detik memunculkan peringatan. Kunci sentuhan dapat dibuka dengan menahan dua detik atau tindakan aksesibilitas VoiceOver. Interval mengikuti durasi aktif. COT mengikuti jam sejak start termasuk jeda dan interupsi.
+5. Selesaikan perjalanan. Di **You → Aktivitas**, cari judul atau olahraga, filter berdasarkan waktu, buka lintasan dan profil elevasi, simpan sebagai rute, atau ekspor GPX ke Files. **Garasi sepeda** memakai aktivitas sepeda selesai untuk memperbarui kilometer komponen.
 6. Buka **AI Coach** untuk mengevaluasi ringkasan tujuh hari dan berkas GPX/TCX/FIT secara lokal. Untuk jawaban model, masukkan kunci OpenRouter sendiri melalui **Kunci dan model**. Kunci hanya di Keychain (perangkat ini, saat terbuka). Tinjau teks lengkap, model dan penerima sebelum menyetujui setiap permintaan. Ringkasan lampiran dapat berisi HR/kadens/daya bila tersedia. Koordinat dan berkas mentah tidak disertakan otomatis. Pilih ID model yang diizinkan akun. Model awal `openrouter/free` mengikuti ketersediaan OpenRouter.
 
 ## Cakupan dibanding Android
 
 | Alur | Tersedia di iPhone | Batas dan verifikasi lanjutan |
 | --- | --- | --- |
-| Beranda | Total jarak, waktu, aktivitas, target mingguan, aktivitas terbaru dan tautan detail | Belum ada seri fitness/fatigue/form 42 hari atau grafik tren Android |
-| Event | Pilihan rute independen, jarak, total naik, estimasi, anggaran berhenti, batas waktu dan margin | Hitungan COT memakai waktu nyata sejak mulai. Elevasi ditampilkan belum diketahui jika sumber tidak mencukupi |
-| Peta | Pencarian tempat, ketuk peta, input koordinat, urutkan/hapus/balik titik, alternatif jalan BRouter untuk sepeda atau lari | Pencarian tempat memerlukan jaringan. Routing mengirim koordinat titik ke BRouter. Kegagalan ditampilkan dan draf titik dapat dicoba lagi. Belum ada mesin routing offline atau waypoint lewat tekan lama |
-| Rute tersimpan | Impor GPX, TCX dan FIT. Jeda segmen, peta, profil elevasi, buka ulang, ubah titik rute terencana, hapus dan pakai di Rekam | Ketersediaan peta dasar Apple mengikuti jaringan/cache. Geometri dan profil tersimpan lokal. Belum ada katalog atau navigasi antarversi rute |
-| Rekam | Pilihan sepeda/lari, GPS, peta aktual/rencana, sisa jarak/keluar jalur, COT, elevasi, jarak, laju, durasi aktif/bergerak, interval, kunci sentuh, jeda dan pemulihan | Belum ada petunjuk belokan, reroute otomatis saat merekam, layar landscape khusus, sensor BLE atau pelindung dengan kode |
-| Latihan | Jadwal berbasis aturan hingga 366 hari, hari terpilih, fase ringan menjelang target, pustaka interval/RPE, kaitan sesi dengan aktivitas selesai | Belum ada pembuat rencana AI atau penyesuaian beban otomatis |
-| AI Coach | Evaluasi lokal deterministik, data aktual tujuh hari, ringkasan berkas dan sensor jika tersedia, OpenRouter opsional dengan persetujuan per permintaan | Belum ada CSV/JSON, riwayat chat persisten, Ollama/9Router, atau pilihan provider langsung lainnya. Respons live memerlukan kunci, kuota dan model yang tersedia |
-| Profil | Nama, sepeda, target mingguan, olahraga awal, preferensi kunci, total sepanjang waktu dan aktivitas terjauh | Belum ada pengaturan zona daya/HR atau akun cloud |
-| Riwayat dan detail | Pencarian, filter olahraga/30 hari, ubah judul, hapus, lintasan, elevasi, laju, ekspor GPX, simpan rute | Belum ada replay 3D/video, ekspor FIT atau poster berbagi. Rekaman iPhone saat ini tidak mengukur HR/daya |
-| Garasi | 15 jenis komponen, jarak dari perjalanan sepeda selesai sejak pemasangan, interval servis, catatan servis dan penggantian | Data dan riwayat perawatan disimpan di perangkat |
-| Perangkat | Core Location saat sesi berjalan, SwiftData lokal, Keychain, layout SwiftUI, label aksesibilitas dan mode gelap | Uji lapangan untuk GPS, elevasi, latar belakang dengan layar terkunci, baterai, jaringan benar-benar mati dan ergonomi VoiceOver masih diperlukan |
+| Identitas dan navigasi | Font, palet terang/gelap/sistem, aset ikon, splash lima detik yang dapat dilewati, lima posisi navigasi Home/Peta/Rekam/Latihan/You | Safe area, dialog izin dan pemilih dokumen mengikuti iOS |
+| Home | Tiga metrik mingguan, target, event, beban TRIMP, fitness/fatigue/form 42 hari, sesi hari ini, feed dengan peta | Form memakai estimasi 60% HR reserve bila aktivitas tidak memuat HR |
+| Insight | Carousel Snapshot, Progres, Sepeda, Kalender, Analisis HR dan Streak. Progres 7H/1B/3B/6B/YTD/1T. Tiga tantangan bulanan dengan penghargaan | Analisis HR merangkum detak rata-rata berbobot durasi. Distribusi waktu di setiap zona masih berbeda |
+| Event | Pilihan rute independen, profil elevasi, jarak, total naik, target kecepatan, waktu berhenti, COT dan margin | COT memakai waktu nyata sejak mulai. Elevasi parsial tetap ditandai belum diketahui |
+| Peta | MapLibre dengan OpenFreeMap, OSM, Esri satelit/hybrid, Topo, CyclOSM, POI vektor, heatmap pribadi, kompas, kamera miring, lokasi sekarang. Cuaca Open-Meteo untuk pusat peta, 24 jam dan 7 hari | Belum ada gaya Mapbox bertoken atau overlay analisis medan DEM. Peta dasar memerlukan jaringan/cache |
+| Rencana rute | Pencarian tempat, 2–16 waypoint, balik/urutkan/hapus, hingga tiga alternatif BRouter, filter urutan jarak/tanjakan/aspal, gambar mengikuti jalan dan undo. AI Route dengan tinjauan permintaan, pencarian tempat, dan BRouter | Pencarian memakai Apple Maps. Routing butuh internet. Kegagalan pencarian dan routing bisa dicoba lagi. Penyelesaian AI secara live memerlukan kunci |
+| Impor dan rute | GPX/TCX/FIT, batas 12 MiB dan 60.000 titik, segmen terpisah, daftar tersimpan dan profil elevasi. Pilihan simpan sebagai aktivitas untuk dokumen bertimestamp. TCX dengan beberapa aktivitas memberi pilihan per latihan | Riwayat dan garasi memakai aktivitas selesai dari penyimpanan lokal. Rute tanpa waktu tetap dapat disimpan untuk navigasi |
+| Rekam | Peta standby, Ride/Run, Mulai, rute, metrik/peta yang dapat diperbesar, pace lari, kecepatan, jarak, durasi aktif/bergerak, elevasi, COT, interval, sensor, kunci sentuh, jeda dan pemulihan | Layout landscape khusus, kendali tombol volume, substitusi posisi saat GPS hilang serta deteksi jeda otomatis belum tersedia |
+| Navigasi dan suara | Hint belokan BRouter atau perkiraan dari geometri impor, sisa jarak, suara lokal opsional, peringatan keluar rute 50 m/5 detik, suara pergantian interval | Belum ada hitung ulang otomatis atau penyedia suara cloud. Uji navigasi dan audio di lapangan diperlukan |
+| Latihan | Rencana periodisasi offline hingga 366 hari, Pemula–Elite, opsi siklus dari OpenRouter setelah persetujuan, 16 sesi pustaka sepeda dengan target FTP/cadence, interval lari, tes FTP dan 7 zona daya | Hasil tes FTP dihitung dari watt yang dimasukkan atlet. Belum ada penawaran FTP otomatis dari daya terbaik sensor |
+| AI Coach | Evaluasi lokal, ringkasan aktivitas dan berkas GPX/TCX/FIT, OpenRouter opsional dengan pratinjau tujuan dan teks per permintaan, Keychain, riwayat jawaban dan hapus lokal | Belum ada CSV/JSON, Ollama/9Router atau provider langsung lain. Jawaban live memerlukan kunci, kuota dan akses model |
+| You | Profil, Progress/Aktivitas, grafik, streak, rekor jarak/laju, penghargaan, cari/filter dan grup kegiatan per bulan. Pengaturan tema, target, zona HR/daya, FTP, sensor dan suara | Belum ada backup/restore seluruh basis data, sinkronisasi lintas OS atau pengingat energi |
+| Detail aktivitas | Peta, elevasi, HR rata-rata, kecepatan rata-rata berdasarkan waktu bergerak, judul, hapus, simpan rute, ekspor GPX dan TCX. Privacy Zone memotong titik sebelum ditampilkan/diekspor | Belum ada potong rekaman, sepuluh template poster Android atau replay animasi 3D |
+| Garasi | 15 jenis komponen, jarak dari aktivitas sepeda selesai sejak pemasangan, interval, servis dan penggantian | Riwayat servis disimpan lokal |
+| Perangkat | Core Location, CoreBluetooth opsional untuk HR/cadence/daya dan lingkungan, SwiftData, Keychain. Sensor kedaluwarsa ditampilkan kosong | Paket BLE diuji dengan data protokol. Pairing nyata, background saat terkunci, GPS lapangan, baterai dan VoiceOver pada perangkat masih perlu diuji |
 | Distribusi | Build simulator dan kompilasi Release perangkat tanpa signing dapat dibuat di Mac | Pemasangan di iPhone memerlukan development signing. TestFlight dan App Store memerlukan akses Apple dan otorisasi rilis |
 
 ## Menjalankan di Xcode
 
 1. Di Mac, pasang Xcode 16 atau lebih baru beserta runtime simulator iOS melalui **Xcode → Settings → Components**. Pengujian proyek ini memakai Xcode 26.6 dan runtime iOS 26.5.
-2. Dari akar repositori, jalankan `open ios/Strideway.xcodeproj`. Pilih skema **Strideway** dan tujuan **iPhone Simulator**, kemudian tekan **⌘R**. Simulator bisa dijalankan tanpa akun Apple, profil provisioning, atau API key.
-3. Buka **Rekam**, tekan **Mulai merekam**, izinkan lokasi **Saat App Digunakan** dan aktifkan **Lokasi Tepat**. Tekan **Jeda** untuk menghentikan GPS dan jam sesi. **Lanjutkan** memulai segmen baru. **Selesai → Simpan perjalanan** mengarsipkan sesi ke Riwayat.
+2. Dari akar repositori, jalankan `open ios/Strideway.xcodeproj`. Pilih skema **Strideway** dan tujuan **iPhone Simulator**, kemudian tekan **⌘R**. Xcode mengambil versi terkunci MapLibre Native 6.17.1 melalui Swift Package Manager pada build pertama. Simulator memakai signing otomatis Xcode untuk akses Keychain.
+3. Buka **Rekam**, tekan **Mulai**, izinkan lokasi **Saat App Digunakan** dan aktifkan **Lokasi Tepat**. Tekan **Jeda** untuk menghentikan GPS dan jam sesi. **Lanjutkan** memulai segmen baru. **Selesai → Simpan perjalanan** mengarsipkan sesi ke Riwayat.
 
 ## Mencoba GPS dan pemulihan
 
@@ -60,7 +64,7 @@ xcrun simctl location booted start --speed=6 --interval=1 \
      -6.20000,106.85000 -6.19700,106.85000
    ```
 
-4. Akhiri dan simpan. Buka **Profil → Riwayat aktivitas** untuk melihat satu perjalanan dengan segmen terpisah. Untuk menguji simpan langsung setelah interupsi, ulangi langkah 1–2 lalu pilih **Selesai → Simpan perjalanan** pada layar pemulihan. Akhiri simulasi lokasi dengan `xcrun simctl location booted clear`.
+4. Akhiri dan simpan. Buka **You → Aktivitas** untuk melihat satu perjalanan dengan segmen terpisah. Untuk menguji simpan langsung setelah interupsi, ulangi langkah 1–2 lalu pilih **Selesai → Simpan perjalanan** pada layar pemulihan. Akhiri simulasi lokasi dengan `xcrun simctl location booted clear`.
 
 ## Menjalankan tes
 
