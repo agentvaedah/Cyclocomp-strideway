@@ -42,7 +42,7 @@ struct RecordingView: View {
                     }
                 }
                 .padding(18)
-                .background(.panel, in: RoundedRectangle(cornerRadius: 18))
+                .background(Color.panel, in: RoundedRectangle(cornerRadius: 18))
 
                 Text("Lintasan").font(.title3.bold())
                 TrackMap(segments: journal.path, follow: true,

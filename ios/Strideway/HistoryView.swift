@@ -47,7 +47,7 @@ private struct RideDetail: View {
                 Text(ride.started, format: .dateTime.weekday(.wide).day().month(.wide).year().hour().minute())
                     .font(.headline)
                 RideMetrics(meters: ride.meters, elapsed: ride.elapsed, moving: ride.moving)
-                    .padding().background(.panel, in: RoundedRectangle(cornerRadius: 16))
+                    .padding().background(Color.panel, in: RoundedRectangle(cornerRadius: 16))
                 TrackMap(segments: segments, follow: false,
                          emptyMessage: loadFailed ? "Gagal membaca lintasan" : "Tanpa titik GPS")
                     .frame(height: 330)

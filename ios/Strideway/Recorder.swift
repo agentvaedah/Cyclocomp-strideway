@@ -2,7 +2,7 @@ import CoreLocation
 import Observation
 
 @MainActor @Observable
-final class Recorder: NSObject, CLLocationManagerDelegate {
+final class Recorder: NSObject, @preconcurrency CLLocationManagerDelegate {
     let journal: RideJournal
     private let manager = CLLocationManager()
     private var timer: Timer?

@@ -19,7 +19,7 @@ struct TrackMap: View {
                         }
                     }
                     Annotation("Titik terakhir", coordinate: latest) {
-                        Circle().fill(.signal).strokeBorder(.white, lineWidth: 2)
+                        Circle().fill(Color.signal).strokeBorder(.white, lineWidth: 2)
                             .frame(width: 14, height: 14)
                     }
                     .annotationTitles(.hidden)
@@ -30,7 +30,7 @@ struct TrackMap: View {
                 .accessibilityLabel("Peta lintasan")
             } else {
                 VStack(spacing: 10) {
-                    Image(systemName: "location.viewfinder").font(.largeTitle).foregroundStyle(.signal)
+                    Image(systemName: "location.viewfinder").font(.largeTitle).foregroundStyle(Color.signal)
                     Text(emptyMessage).font(.subheadline).foregroundStyle(.secondary)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
