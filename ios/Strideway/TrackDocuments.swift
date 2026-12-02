@@ -37,7 +37,7 @@ enum TrackDocuments {
         case "fit", "tcx":
             let file = try SportTrackFile.decode(data, fileExtension: ext)
             guard file.points.count <= maxPoints else { throw StrideError("Batas lintasan 60.000 titik.") }
-            name = file.name
+            name = file.name ?? (file.activities.count == 1 ? file.activities.first?.name : nil)
             activities = file.activities.isEmpty ? nil : file.activities
             activity = file.sport.flatMap(Sport.init(rawValue:)) ?? sport
             points = file.points.map {
