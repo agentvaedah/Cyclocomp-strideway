@@ -15,7 +15,7 @@ datastore = "1.1.1"
 ktor = "3.0.3"
 serialization = "1.7.3"
 coroutines = "1.9.0"
-maplibre = "11.8.0"
+maplibre = "11.8.8"
 junit5 = "5.11.4"
 
 [libraries]

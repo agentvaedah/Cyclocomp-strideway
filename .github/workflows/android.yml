@@ -31,14 +31,21 @@ jobs:
       - name: Core unit tests
         run: gradle :core:test --stacktrace
 
-      - name: Build debug APK
-        run: gradle :app:assembleDebug --stacktrace
+      - name: Build debug and side-by-side test APKs
+        run: gradle :app:assembleDebug :app:assembleRideTest --stacktrace
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: strideway-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+
+      - name: Upload side-by-side test APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: strideway-ride-test-apk
+          path: app/build/outputs/apk/rideTest/app-rideTest.apk
           if-no-files-found: error
 
       # Room writes the schema JSON during the build; commit it from here so migrations have a reference.

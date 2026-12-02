@@ -24,6 +24,12 @@ android {
     sourceSets.getByName("androidTest").assets.srcDir("$projectDir/schemas")
 
     buildTypes {
+        create("rideTest") {
+            initWith(getByName("debug"))
+            applicationIdSuffix = ".ridetest"
+            versionNameSuffix = "-ride-test"
+            matchingFallbacks += "debug"
+        }
         release {
             isMinifyEnabled = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
