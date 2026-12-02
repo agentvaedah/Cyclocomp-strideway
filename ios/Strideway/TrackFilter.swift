@@ -1,0 +1,54 @@
+import CoreLocation
+
+struct TrackStep {
+    let location: CLLocation
+    let startsSegment: Bool
+    var meters = 0.0
+    var moving = 0.0
+}
+
+/// A new filter starts each recording interval. A long loss of GPS also splits the polyline.
+struct TrackFilter {
+    private var anchor: CLLocation?
+    private var lastFixTime: Date?
+    private var metersPerSecond = 0.0
+
+    func speed(at date: Date) -> Double {
+        guard let lastFixTime, date.timeIntervalSince(lastFixTime) <= 10 else { return 0 }
+        return metersPerSecond
+    }
+
+    mutating func accept(_ fix: CLLocation, since start: Date, receivedAt now: Date) -> TrackStep? {
+        let age = now.timeIntervalSince(fix.timestamp)
+        guard CLLocationCoordinate2DIsValid(fix.coordinate), (0...50).contains(fix.horizontalAccuracy),
+              fix.timestamp >= start, (0...30).contains(age),
+              lastFixTime.map({ fix.timestamp > $0 }) ?? true else { return nil }
+
+        let gap = lastFixTime.map { fix.timestamp.timeIntervalSince($0) }
+        lastFixTime = fix.timestamp
+        guard let previous = anchor, let gap, gap <= 20 else {
+            anchor = fix
+            metersPerSecond = max(0, fix.speed)
+            return TrackStep(location: fix, startsSegment: true)
+        }
+
+        let dt = fix.timestamp.timeIntervalSince(previous.timestamp)
+        let distance = fix.distance(from: previous)
+        let inferred = distance / dt
+        // Accumulate small steps against the last accepted point, but never join a GPS jump.
+        if inferred > 45 {
+            anchor = fix
+            metersPerSecond = 0
+            return TrackStep(location: fix, startsSegment: true)
+        }
+        guard distance >= max(3, min(fix.horizontalAccuracy, previous.horizontalAccuracy) / 2) else {
+            metersPerSecond = max(0, fix.speed)
+            return nil
+        }
+        anchor = fix
+        let speed = fix.speed >= 0 ? fix.speed : inferred
+        metersPerSecond = speed
+        return TrackStep(location: fix, startsSegment: false, meters: distance,
+                         moving: speed >= 0.8 ? min(dt, distance / max(speed, 0.8)) : 0)
+    }
+}

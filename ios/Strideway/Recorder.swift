@@ -1,0 +1,145 @@
+import CoreLocation
+import Observation
+
+@MainActor @Observable
+final class Recorder: NSObject, CLLocationManagerDelegate {
+    let journal: RideJournal
+    private let manager = CLLocationManager()
+    private var timer: Timer?
+    private(set) var waitingForPermission = false
+    private(set) var needsSettings = false
+    private(set) var reducedAccuracy = false
+    private(set) var recovered: Bool
+    private(set) var storageFailed = false
+    private(set) var notice: String?
+
+    init(journal: RideJournal) {
+        self.journal = journal
+        recovered = journal.ride != nil
+        super.init()
+        manager.delegate = self
+        manager.activityType = .fitness
+        manager.desiredAccuracy = kCLLocationAccuracyBest
+        manager.pausesLocationUpdatesAutomatically = false
+        manager.showsBackgroundLocationIndicator = true
+    }
+
+    func requestStart() {
+        guard !journal.isRecording, !storageFailed else { return }
+        notice = nil
+        switch manager.authorizationStatus {
+        case .notDetermined:
+            waitingForPermission = true
+            manager.requestWhenInUseAuthorization()
+        case .authorizedAlways, .authorizedWhenInUse:
+            start()
+        default:
+            permissionUnavailable()
+        }
+    }
+
+    private func start() {
+        guard persist({ try journal.begin() }) else { return }
+        recovered = false
+        needsSettings = false
+        reducedAccuracy = manager.accuracyAuthorization == .reducedAccuracy
+        manager.allowsBackgroundLocationUpdates = true
+        manager.startUpdatingLocation()
+        timer?.invalidate()
+        timer = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in
+            Task { @MainActor in self?.checkpoint() }
+        }
+    }
+
+    private func stopUpdates() {
+        timer?.invalidate()
+        timer = nil
+        manager.stopUpdatingLocation()
+        manager.allowsBackgroundLocationUpdates = false
+        waitingForPermission = false
+        journal.stopClock()
+    }
+
+    func pause() {
+        stopUpdates()
+        recovered = false
+        notice = nil
+        persist { try journal.savePending() }
+    }
+
+    func finish() {
+        stopUpdates()
+        if persist({ try journal.finish() }) {
+            recovered = false
+            notice = "Perjalanan disimpan di Riwayat."
+        }
+    }
+
+    func checkpoint() {
+        guard journal.isRecording else { return }
+        persist { try journal.checkpoint() }
+    }
+
+    @discardableResult
+    private func persist(_ action: () throws -> Void) -> Bool {
+        do {
+            try action()
+            return true
+        } catch {
+            stopUpdates()
+            storageFailed = true
+            notice = "Gagal menyimpan ke perangkat. Periksa ruang kosong, lalu coba simpan lagi."
+            return false
+        }
+    }
+
+    func retrySave() {
+        guard storageFailed, persist({ try journal.savePending() }) else { return }
+        storageFailed = false
+        recovered = false
+        notice = journal.ride == nil ? "Perjalanan disimpan di Riwayat." : "Sesi tersimpan. Anda bisa melanjutkan."
+    }
+
+    private func permissionUnavailable() {
+        if journal.isRecording { pause() }
+        waitingForPermission = false
+        needsSettings = true
+        if !storageFailed {
+            notice = "Lokasi tidak tersedia. Aktifkan Layanan Lokasi dan izinkan Strideway mengakses lokasi saat digunakan."
+        }
+    }
+
+    func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
+        reducedAccuracy = manager.accuracyAuthorization == .reducedAccuracy
+        switch manager.authorizationStatus {
+        case .authorizedWhenInUse, .authorizedAlways:
+            if needsSettings && !storageFailed { notice = nil }
+            needsSettings = false
+            if waitingForPermission {
+                waitingForPermission = false
+                start()
+            }
+        case .denied, .restricted:
+            permissionUnavailable()
+        default:
+            break
+        }
+    }
+
+    func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
+        guard journal.isRecording else { return }
+        let before = journal.ride?.pointCount
+        if persist({ try journal.append(locations) }), before != journal.ride?.pointCount {
+            notice = nil
+        }
+    }
+
+    func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
+        guard journal.isRecording else { return }
+        if (error as? CLError)?.code == .denied {
+            permissionUnavailable()
+        } else {
+            notice = "Sinyal GPS belum tersedia. Menunggu pembaruan lokasi."
+        }
+    }
+}

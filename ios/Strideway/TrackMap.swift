@@ -1,0 +1,48 @@
+import MapKit
+import SwiftUI
+
+struct TrackMap: View {
+    let segments: [TrackSegment]
+    let follow: Bool
+    let emptyMessage: String
+    @State private var position = MapCameraPosition.automatic
+    private var latest: CLLocationCoordinate2D? { segments.last?.coordinates.last }
+
+    var body: some View {
+        Group {
+            if let latest {
+                Map(position: $position, interactionModes: follow ? [] : .all) {
+                    ForEach(segments) { segment in
+                        if segment.coordinates.count > 1 {
+                            MapPolyline(coordinates: segment.coordinates)
+                                .stroke(Color.signal, style: StrokeStyle(lineWidth: 5, lineCap: .round, lineJoin: .round))
+                        }
+                    }
+                    Annotation("Titik terakhir", coordinate: latest) {
+                        Circle().fill(.signal).strokeBorder(.white, lineWidth: 2)
+                            .frame(width: 14, height: 14)
+                    }
+                    .annotationTitles(.hidden)
+                }
+                .mapStyle(.standard(elevation: .flat, emphasis: .muted, pointsOfInterest: .excludingAll))
+                .onChange(of: segments.last?.coordinates.count, initial: true) { _, _ in center() }
+                .onChange(of: segments.count) { _, _ in center() }
+                .accessibilityLabel("Peta lintasan")
+            } else {
+                VStack(spacing: 10) {
+                    Image(systemName: "location.viewfinder").font(.largeTitle).foregroundStyle(.signal)
+                    Text(emptyMessage).font(.subheadline).foregroundStyle(.secondary)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(Color.panel)
+            }
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 16))
+    }
+
+    private func center() {
+        if follow, let latest {
+            position = .region(MKCoordinateRegion(center: latest, latitudinalMeters: 600, longitudinalMeters: 600))
+        }
+    }
+}

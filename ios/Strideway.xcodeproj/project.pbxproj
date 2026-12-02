@@ -1,0 +1,272 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+		E20609128BE34B268B1C1700 /* Project Debug */ = {
+			isa = XCBuildConfiguration;
+			name = Debug;
+			buildSettings = {
+				SDKROOT = iphoneos;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				CLANG_ENABLE_MODULES = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				ENABLE_TESTABILITY = YES;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				ONLY_ACTIVE_ARCH = YES;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+			};
+		};
+		06D9FAC4492C016BD6137653 /* Project Release */ = {
+			isa = XCBuildConfiguration;
+			name = Release;
+			buildSettings = {
+				SDKROOT = iphoneos;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				CLANG_ENABLE_MODULES = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_COMPILATION_MODE = wholemodule;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+			};
+		};
+		9CFF64D8AE28E83EB00193AA /* Project configurations */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				E20609128BE34B268B1C1700 /* Project Debug */,
+				06D9FAC4492C016BD6137653 /* Project Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		985959785319747668373CC6 /* Project */ = {
+			isa = PBXProject;
+			buildConfigurationList = 9CFF64D8AE28E83EB00193AA /* Project configurations */;
+			developmentRegion = id;
+			knownRegions = (
+				id,
+				Base,
+			);
+			mainGroup = ABC7E9892806B047B4D4786B /* Files */;
+			productRefGroup = 4EDC8BFAFC6BD936B849F38C /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				30F184D1E76AD3B99F04EBC2 /* Strideway */,
+				13273BF8CF4229ABBF5499FF /* StridewayTests */,
+			);
+			preferredProjectObjectVersion = 77;
+		};
+		ABC7E9892806B047B4D4786B /* Files */ = {
+			isa = PBXGroup;
+			children = (
+				97115DFB696E29BDBC2FED51 /* App sources */,
+				25A017D7927469F86172A116 /* Test sources */,
+				9AC3B5AD93CBC0305C62F78F /* Info.plist */,
+				4EDC8BFAFC6BD936B849F38C /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		9AC3B5AD93CBC0305C62F78F /* Info.plist */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = text.plist.xml;
+			path = Info.plist;
+			sourceTree = "<group>";
+		};
+		4EDC8BFAFC6BD936B849F38C /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				9ACBFB0EB5247CA82D7C891B /* Strideway.app */,
+				FB28BF3ED37ED9A80A01CCA2 /* StridewayTests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		EF52D5D35703DCAD5934C519 /* App proxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 985959785319747668373CC6 /* Project */;
+			proxyType = 1;
+			remoteGlobalIDString = 30F184D1E76AD3B99F04EBC2;
+			remoteInfo = Strideway;
+		};
+		8F781D9E4970979D354B3DCA /* Hosted app */ = {
+			isa = PBXTargetDependency;
+			target = 30F184D1E76AD3B99F04EBC2 /* Strideway */;
+			targetProxy = EF52D5D35703DCAD5934C519 /* App proxy */;
+		};
+		61CE33AB520FB10EB0174488 /* Strideway Debug */ = {
+			isa = XCBuildConfiguration;
+			name = Debug;
+			buildSettings = {
+				PRODUCT_BUNDLE_IDENTIFIER = id.web.agentvaedah.strideway.prototype;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				CURRENT_PROJECT_VERSION = 1;
+				MARKETING_VERSION = 0.1;
+				INFOPLIST_FILE = Info.plist;
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+			};
+		};
+		372EA2D59D32033CB2BD4E12 /* Strideway Release */ = {
+			isa = XCBuildConfiguration;
+			name = Release;
+			buildSettings = {
+				PRODUCT_BUNDLE_IDENTIFIER = id.web.agentvaedah.strideway.prototype;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				CURRENT_PROJECT_VERSION = 1;
+				MARKETING_VERSION = 0.1;
+				INFOPLIST_FILE = Info.plist;
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+			};
+		};
+		14479E158E4557498D4C5C53 /* Strideway configurations */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				61CE33AB520FB10EB0174488 /* Strideway Debug */,
+				372EA2D59D32033CB2BD4E12 /* Strideway Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		97115DFB696E29BDBC2FED51 /* App sources */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Strideway;
+			sourceTree = "<group>";
+		};
+		9ACBFB0EB5247CA82D7C891B /* Strideway.app */ = {
+			isa = PBXFileReference;
+			explicitFileType = wrapper.application;
+			includeInIndex = 0;
+			path = Strideway.app;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		3E3DE8D4085528BB2858B4FC /* Strideway Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		1D8283BE581B7A6F9EABEA6B /* Strideway Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		ED1CE4ED8292BC81A5C4E3F2 /* Strideway Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		30F184D1E76AD3B99F04EBC2 /* Strideway */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 14479E158E4557498D4C5C53 /* Strideway configurations */;
+			buildPhases = (
+				3E3DE8D4085528BB2858B4FC /* Strideway Sources */,
+				1D8283BE581B7A6F9EABEA6B /* Strideway Frameworks */,
+				ED1CE4ED8292BC81A5C4E3F2 /* Strideway Resources */,
+			);
+			buildRules = ();
+			dependencies = ();
+			fileSystemSynchronizedGroups = (
+				97115DFB696E29BDBC2FED51 /* App sources */,
+			);
+			name = Strideway;
+			productName = Strideway;
+			productReference = 9ACBFB0EB5247CA82D7C891B /* Strideway.app */;
+			productType = "com.apple.product-type.application";
+		};
+		7801D0844CFB0092B190B2EB /* StridewayTests Debug */ = {
+			isa = XCBuildConfiguration;
+			name = Debug;
+			buildSettings = {
+				PRODUCT_BUNDLE_IDENTIFIER = id.web.agentvaedah.strideway.prototype.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				CURRENT_PROJECT_VERSION = 1;
+				MARKETING_VERSION = 0.1;
+				GENERATE_INFOPLIST_FILE = YES;
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Strideway.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Strideway";
+			};
+		};
+		90A9CDDD5DF5956D98FF2561 /* StridewayTests Release */ = {
+			isa = XCBuildConfiguration;
+			name = Release;
+			buildSettings = {
+				PRODUCT_BUNDLE_IDENTIFIER = id.web.agentvaedah.strideway.prototype.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				CURRENT_PROJECT_VERSION = 1;
+				MARKETING_VERSION = 0.1;
+				GENERATE_INFOPLIST_FILE = YES;
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Strideway.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Strideway";
+			};
+		};
+		E0C58139D5AD69533D1AA850 /* StridewayTests configurations */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				7801D0844CFB0092B190B2EB /* StridewayTests Debug */,
+				90A9CDDD5DF5956D98FF2561 /* StridewayTests Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		25A017D7927469F86172A116 /* Test sources */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = StridewayTests;
+			sourceTree = "<group>";
+		};
+		FB28BF3ED37ED9A80A01CCA2 /* StridewayTests.xctest */ = {
+			isa = PBXFileReference;
+			explicitFileType = wrapper.cfbundle;
+			includeInIndex = 0;
+			path = StridewayTests.xctest;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		4673CA67FF4C7B8C5118340A /* StridewayTests Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A8552060FE68696561057E99 /* StridewayTests Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		59B76296C09C6D944B720A87 /* StridewayTests Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		13273BF8CF4229ABBF5499FF /* StridewayTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = E0C58139D5AD69533D1AA850 /* StridewayTests configurations */;
+			buildPhases = (
+				4673CA67FF4C7B8C5118340A /* StridewayTests Sources */,
+				A8552060FE68696561057E99 /* StridewayTests Frameworks */,
+				59B76296C09C6D944B720A87 /* StridewayTests Resources */,
+			);
+			buildRules = ();
+			dependencies = (
+				8F781D9E4970979D354B3DCA /* Hosted app */,
+			);
+			fileSystemSynchronizedGroups = (
+				25A017D7927469F86172A116 /* Test sources */,
+			);
+			name = StridewayTests;
+			productName = StridewayTests;
+			productReference = FB28BF3ED37ED9A80A01CCA2 /* StridewayTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+	};
+	rootObject = 985959785319747668373CC6 /* Project */;
+}
