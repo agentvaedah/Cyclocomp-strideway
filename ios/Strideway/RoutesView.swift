@@ -102,6 +102,10 @@ struct RoutesView: View {
                     }
                 }.padding(12)
             }.toolbar(.hidden, for: .navigationBar)
+            .onChange(of: sport) { _,current in
+                plannerSeed?.sport = current
+                if drawing { refreshDrawing() }
+            }
             .onChange(of: location.focus?.id) { _,_ in focus = location.focus }
             .onChange(of: nav.tab) { _,tab in if tab != .routes { sheet = nil } }
             .onChange(of: location.message) { _,v in if let v { error = v; location.message = nil } }
