@@ -10,11 +10,11 @@ struct TrackStep {
 /// A new filter starts each recording interval. A long loss of GPS also splits the polyline.
 struct TrackFilter {
     private var anchor: CLLocation?
-    private var lastFixTime: Date?
+    private var lastFix: CLLocation?
     private var metersPerSecond = 0.0
 
     func speed(at date: Date) -> Double {
-        guard let lastFixTime, date.timeIntervalSince(lastFixTime) <= 10 else { return 0 }
+        guard let lastFix, date.timeIntervalSince(lastFix.timestamp) <= 10 else { return 0 }
         return metersPerSecond
     }
 
@@ -22,22 +22,22 @@ struct TrackFilter {
         let age = now.timeIntervalSince(fix.timestamp)
         guard CLLocationCoordinate2DIsValid(fix.coordinate), (0...50).contains(fix.horizontalAccuracy),
               fix.timestamp >= start, (0...30).contains(age),
-              lastFixTime.map({ fix.timestamp > $0 }) ?? true else { return nil }
+              lastFix.map({ fix.timestamp > $0.timestamp }) ?? true else { return nil }
 
-        let gap = lastFixTime.map { fix.timestamp.timeIntervalSince($0) }
-        guard let previous = anchor, let gap, gap <= 20 else {
+        guard let previous = anchor, let last = lastFix,
+              fix.timestamp.timeIntervalSince(last.timestamp) <= 20 else {
             anchor = fix
-            lastFixTime = fix.timestamp
+            lastFix = fix
             metersPerSecond = max(0, fix.speed)
             return TrackStep(location: fix, startsSegment: true)
         }
 
         let dt = fix.timestamp.timeIntervalSince(previous.timestamp)
         let distance = fix.distance(from: previous)
-        let inferred = distance / dt
+        let inferred = fix.distance(from: last) / fix.timestamp.timeIntervalSince(last.timestamp)
         // Accumulate small steps against the last accepted point, but never join a GPS jump.
         guard inferred <= 45 else { return nil }
-        lastFixTime = fix.timestamp
+        lastFix = fix
         guard distance >= max(3, min(fix.horizontalAccuracy, previous.horizontalAccuracy) / 2) else {
             metersPerSecond = max(0, fix.speed)
             return nil

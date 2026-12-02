@@ -113,4 +113,17 @@ final class RideJournalTests: XCTestCase {
         XCTAssertEqual(journal.ride?.meters, 0)
         XCTAssertEqual(journal.ride?.moving, 0)
     }
+
+    func testRecentStationaryFixTimesMovementAndRejectsInstantJump() throws {
+        let journal = try store()
+        try journal.begin(at: origin, clock: clock)
+        for second in 1...60 {
+            try append(Double(second), 106.82, to: journal)
+        }
+        try append(61, 106.83, to: journal) // ~1 km in one second after a stop
+        XCTAssertEqual(journal.ride?.meters, 0)
+        try append(62, 106.8201, to: journal)
+        XCTAssertEqual(journal.ride?.moving ?? 0, 2, accuracy: 0.001)
+        XCTAssertEqual(journal.ride?.meters ?? 0, 11, accuracy: 1)
+    }
 }
