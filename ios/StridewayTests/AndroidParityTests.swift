@@ -15,11 +15,13 @@ import XCTest
         XCTAssertEqual(ride.elapsed,20)
         XCTAssertEqual(ride.moving,20)
         XCTAssertEqual(ride.averageHR,146.5)
+        ride.elapsed += 8 // Waiting for the first GPS sample was active time.
         let doc = try TrackDocuments.tcx(ride: ride, samples: journal.samples(for: ride))
         let shape = try TrackDocuments.decode(doc, extension:"tcx", fallback:"uji", sport:.run)
         XCTAssertEqual(shape.sections.map(\.coordinates.count),[2,2])
         XCTAssertEqual(shape.samples.compactMap(\.power),[205,205,205,205])
         XCTAssertEqual(shape.activities?.first?.name,"Senin & Selasa")
+        XCTAssertEqual(try journal.importActivity(shape, activeSeconds: shape.activities?.first?.activeSeconds).elapsed,28)
     }
 
     func testZoneSplitsACrossingWithBothSamplesOutside() {

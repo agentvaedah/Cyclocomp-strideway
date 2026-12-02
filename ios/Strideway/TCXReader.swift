@@ -9,6 +9,8 @@ final class TCXReader: NSObject, XMLParserDelegate {
     private var segment = 0
     private var text = ""
     private var issue: SportTrackFile.ImportIssue?
+    private var lapCount = 0
+    private var timedLaps = 0
     private var currentActivity: FileActivity?
     private var point: Sample?
     private let seconds = ISO8601DateFormatter()
@@ -51,7 +53,9 @@ final class TCXReader: NSObject, XMLParserDelegate {
             default: sport = nil
             }
             if track.sport == nil { track.sport = sport }
+            lapCount = 0; timedLaps = 0
             currentActivity = FileActivity(start: track.points.count, end: track.points.count, sport: sport)
+        case ("Activity", "Lap"): lapCount += 1
         case ("Track", "Trackpoint"): point = Sample()
         default: break
         }
@@ -70,7 +74,14 @@ final class TCXReader: NSObject, XMLParserDelegate {
         if parent == "Activity", ["Notes","Id"].contains(name), !value.isEmpty {
             currentActivity?.name = String(value.prefix(160))
         }
+        if parent == "Lap", name == "TotalTimeSeconds", let seconds = Double(value),
+           (0...31_536_000).contains(seconds), var activity = currentActivity {
+            timedLaps += 1
+            activity.activeSeconds = (activity.activeSeconds ?? 0) + seconds
+            currentActivity = activity
+        }
         if parent == "Activities", name == "Activity", var activity = currentActivity {
+            if timedLaps != lapCount { activity.activeSeconds = nil }
             activity.end = track.points.count
             if activity.end > activity.start { track.activities.append(activity) }
             currentActivity = nil

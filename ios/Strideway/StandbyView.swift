@@ -23,7 +23,6 @@ struct StandbyView: View {
                 .clipped()
             controls
         }
-
         .onChange(of: journal.planRevision, initial: true) { _,_ in
             if let route = journal.plan.route { focus = MapFocus(points: route.samples.map(\.coordinate)) }
         }
@@ -67,40 +66,40 @@ struct StandbyView: View {
 
     private var panel: some View {
         VStack(spacing: 8) {
-                if let workout = journal.plan.workout {
-                    attached(workout.title, symbol: "timer") { var plan = journal.plan; plan.workout = nil; try? journal.configure(plan) }
+            if let workout = journal.plan.workout {
+                attached(workout.title, symbol: "timer") { var plan = journal.plan; plan.workout = nil; try? journal.configure(plan) }
+            }
+            if let route = journal.plan.route {
+                attached(route.name + " · " + RideFormat.km(journal.matcher?.total ?? 0), symbol: "arrow.triangle.turn.up.right.diamond") {
+                    var plan = journal.plan; plan.route = nil; plan.budget = nil; try? journal.configure(plan)
                 }
-                if let route = journal.plan.route {
-                    attached(route.name + " · " + RideFormat.km(journal.matcher?.total ?? 0), symbol: "arrow.triangle.turn.up.right.diamond") {
-                        var plan = journal.plan; plan.route = nil; plan.budget = nil; try? journal.configure(plan)
-                    }
-                    if let cue = journal.guidance?.cues.first {
-                        Text(cue.words + " dalam " + RideFormat.km(cue.position)).font(BrandFont.label)
-                    }
+                if let cue = journal.guidance?.cues.first {
+                    Text(cue.words + " dalam " + RideFormat.km(cue.position)).font(BrandFont.label)
                 }
-                let layout = type.isAccessibilitySize ? AnyLayout(VStackLayout()) : AnyLayout(HStackLayout(spacing: 12))
-                layout {
-                    Button {
-                        let next = journal.plan.sport == Sport.ride ? Sport.run : .ride
-                        try? journal.configure(SessionPlan(sport: next))
-                    } label: {
-                        VStack { Image(systemName: journal.plan.sport.icon); Text(journal.plan.sport == .ride ? "Ride" : "Run") }
-                            .frame(maxWidth: .infinity)
-                    }
-                    Button(action: recorder.requestStart) {
-                        Text(recorder.waitingForPermission ? "Izin…" : "Mulai")
-                            .font(BrandFont.heading).foregroundStyle(.white).frame(width: 96,height: 96).background(Color.signal, in: Circle())
-                    }.disabled(recorder.waitingForPermission).accessibilityLabel("Mulai merekam")
-                    Button { pick = true } label: {
-                        VStack { Image(systemName: "point.topleft.down.to.point.bottomright.curvepath"); Text(journal.plan.route == nil ? "Tambah rute" : "Ganti rute") }
-                            .frame(maxWidth: .infinity)
-                    }
+            }
+            let layout = type.isAccessibilitySize ? AnyLayout(VStackLayout()) : AnyLayout(HStackLayout(spacing: 12))
+            layout {
+                Button {
+                    let next = journal.plan.sport == Sport.ride ? Sport.run : .ride
+                    try? journal.configure(SessionPlan(sport: next))
+                } label: {
+                    VStack { Image(systemName: journal.plan.sport.icon); Text(journal.plan.sport == .ride ? "Ride" : "Run") }
+                        .frame(maxWidth: .infinity)
                 }
-                if let text = recorder.notice ?? location.message ?? error { Text(text).font(BrandFont.label) }
-                if recorder.needsSettings, let url = URL(string: UIApplication.openSettingsURLString) { Button("Buka Pengaturan Lokasi") { openURL(url) } }
-                if recorder.storageFailed { Button("Coba simpan lagi", action: recorder.retrySave) }
-            }.padding(14).background(Color.panel)
-        }
+                Button(action: recorder.requestStart) {
+                    Text(recorder.waitingForPermission ? "Izin…" : "Mulai")
+                        .font(BrandFont.heading).foregroundStyle(.white).frame(width: 96,height: 96).background(Color.signal, in: Circle())
+                }.disabled(recorder.waitingForPermission).accessibilityLabel("Mulai merekam")
+                Button { pick = true } label: {
+                    VStack { Image(systemName: "point.topleft.down.to.point.bottomright.curvepath"); Text(journal.plan.route == nil ? "Tambah rute" : "Ganti rute") }
+                        .frame(maxWidth: .infinity)
+                }
+            }
+            if let text = recorder.notice ?? location.message ?? error { Text(text).font(BrandFont.label) }
+            if recorder.needsSettings, let url = URL(string: UIApplication.openSettingsURLString) { Button("Buka Pengaturan Lokasi") { openURL(url) } }
+            if recorder.storageFailed { Button("Coba simpan lagi", action: recorder.retrySave) }
+        }.padding(14).background(Color.panel)
+    }
 
     private func attached(_ title: String, symbol: String, clear: @escaping () -> Void) -> some View {
         HStack {

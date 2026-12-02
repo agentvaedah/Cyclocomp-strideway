@@ -195,14 +195,16 @@ struct RoutesView: View {
                         if shape.samples.compactMap(\.time).count > 1 {
                             Button("Simpan sebagai aktivitas di Home") {
                                 do {
+                                    var activeSeconds: Double?
                                     var copy = shape; copy.name = draftName.isEmpty ? shape.name : draftName
                                     if let workouts = shape.activities, workouts.indices.contains(selectedActivity) {
                                         let workout = workouts[selectedActivity]
+                                        activeSeconds = workout.activeSeconds
                                         copy.samples = Array(shape.samples[workout.start..<workout.end])
                                         copy.sport = workout.sport.flatMap(Sport.init(rawValue:)) ?? sport
                                         if workouts.count > 1 { copy.name = workout.name ?? copy.name }
                                     }
-                                    try journal.importActivity(copy)
+                                    try journal.importActivity(copy, activeSeconds: activeSeconds)
                                     imported = nil; sheet = nil; nav.tab = .home
                                 } catch { self.error = error.localizedDescription; sheet = nil }
                             }

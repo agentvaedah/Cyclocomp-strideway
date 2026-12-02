@@ -16,6 +16,7 @@ struct FileActivity: Codable, Identifiable {
     var end: Int
     let sport: String?
     var name: String?
+    var activeSeconds: Double?
     var id: Int { start }
 }
 

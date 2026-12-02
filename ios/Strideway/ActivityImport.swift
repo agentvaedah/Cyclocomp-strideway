@@ -2,7 +2,7 @@ import SwiftData
 
 extension RideJournal {
     @discardableResult
-    func importActivity(_ route: RouteShape) throws -> Ride {
+    func importActivity(_ route: RouteShape, activeSeconds: Double? = nil) throws -> Ride {
         let timed = route.samples.filter { $0.time != nil }
         guard let start = timed.first?.time, let end = timed.last?.time, timed.count >= 2, end > start else {
             throw StrideError("Aktivitas memerlukan waktu mulai dan selesai yang berurutan. Berkas ini dapat disimpan sebagai rute.")
@@ -29,6 +29,7 @@ extension RideJournal {
                 if speed * 3.6 < 120 { ride.maxSpeed = max(ride.maxSpeed ?? 0, speed) }
             }
         }
+        if let activeSeconds { ride.elapsed = activeSeconds; ride.moving = min(ride.moving, activeSeconds) }
         try context.transaction {
             context.insert(ride)
             var segment: Int?
