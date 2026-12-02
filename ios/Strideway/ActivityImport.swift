@@ -14,13 +14,14 @@ extension RideJournal {
         let stats = RouteStats(route.samples)
         ride.meters = stats.meters
         ride.ascentMeters = stats.ascent
-        ride.elapsed = end.timeIntervalSince(start)
         let hr = route.samples.compactMap(\.hr).filter { (25...250).contains($0) }
         if !hr.isEmpty { ride.heartRateTotal = hr.reduce(0,+); ride.heartRateSamples = hr.count }
         for (a,b) in zip(timed, timed.dropFirst()) where a.segment == b.segment {
             guard let first = a.time, let last = b.time else { continue }
             let dt = last.timeIntervalSince(first)
-            guard dt > 0 && dt <= 30 else { continue }
+            guard dt > 0 else { throw StrideError("Waktu titik dalam segmen harus berurutan.") }
+            ride.elapsed += dt
+            guard dt <= 30 else { continue }
             let speed = a.meters(to: b) / dt
             if speed * 3.6 >= 2.5 {
                 ride.moving += dt
