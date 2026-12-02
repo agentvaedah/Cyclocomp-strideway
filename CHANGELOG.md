@@ -2,8 +2,9 @@
 
 Riwayat paket APK dan ZIP sumber. Gunakan tag untuk melihat kode yang sesuai dengan tiap rilis.
 
-| Versi | Tanggal | Commit | File |
+| Versi | Tanggal | Referensi | File |
 |---|---|---|---|
+| 0.6.0 | 02-12-2026 | `versionCode 8` | Lihat catatan instalasi di bawah |
 | 0.6.0-preview.1 | 27-11-2026 | tag `v0.6.0-preview.1` | APK debug di GitHub Releases |
 | 0.5.1 | 05-11-2026 | tag `v0.5.1` | `Strideway-v0.5.1-part1.zip` + `-part2.zip` |
 | 0.5.0 | 16-10-2026 | tag `v0.5` | `Strideway-v0.5.0-part1.zip` + `-part2.zip` |
@@ -14,6 +15,15 @@ Riwayat paket APK dan ZIP sumber. Gunakan tag untuk melihat kode yang sesuai den
 | 0.1 | 12-10-2026 | `589952b` | `Strideway.zip` |
 
 Mulai 0.5.0, `versionName` di `app/build.gradle.kts` sama dengan nomor versi di sini dan tampil di bawah layar Pengaturan. Versi sebelumnya masih tertulis `0.1.0` di aplikasi.
+
+---
+
+## 0.6.0 (02-12-2026)
+
+- **Kunci sentuh:** saat merekam, layar terkunci setelah 30 detik tanpa sentuhan. Untuk membuka, tahan pegangan selama 2 detik lalu lepaskan. GPS tetap merekam.
+- **Pemulihan sesi:** setelah aplikasi tertutup, lanjutkan aktivitas yang sama atau simpan sampai checkpoint terakhir. Waktu saat aplikasi tertutup tidak menambah waktu bergerak.
+- **GPS dan peta:** titik yang meloncat disaring, arah lebih stabil saat berhenti, dan jejak tidak disambung melintasi jeda GPS. MapLibre diperbarui ke 11.8.8; crash lama tidak terulang pada dua perjalanan simulasi di emulator Android 14. Belum divalidasi saat event di HP fisik.
+- **Instalasi:** prarilis sebelumnya memakai kunci debug. Android tidak dapat memasang APK produksi di atas prarilis dengan tanda tangan berbeda. Ekspor cadangan dan simpan berkasnya di luar aplikasi sebelum mencopot prarilis. **Strideway Uji** menggunakan paket dan riwayat terpisah.
 
 ---
 

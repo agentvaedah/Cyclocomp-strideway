@@ -31,8 +31,8 @@ jobs:
       - name: Core unit tests
         run: gradle :core:test --stacktrace
 
-      - name: Build debug and side-by-side test APKs
-        run: gradle :app:assembleDebug :app:assembleRideTest --stacktrace
+      - name: Build debug, side-by-side test, and unsigned release APKs
+        run: gradle :app:assembleDebug :app:assembleRideTest :app:assembleRelease --stacktrace
 
       - name: Upload APK
         uses: actions/upload-artifact@v4

@@ -17,8 +17,8 @@ android {
         applicationId = "id.web.agentvaedah.strideway"
         minSdk = 26
         targetSdk = 35
-        versionCode = 7
-        versionName = "0.6.0-preview.1"
+        versionCode = 8
+        versionName = "0.6.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     sourceSets.getByName("androidTest").assets.srcDir("$projectDir/schemas")
