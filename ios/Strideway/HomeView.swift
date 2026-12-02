@@ -114,10 +114,12 @@ struct HomeView: View {
             Text("Event berikutnya").font(.custom("Outfit-SemiBold", size: 14)).foregroundStyle(Color.signal)
             if let event {
                 Text(event.name).font(BrandFont.heading)
-                Text(RideFormat.km(event.meters) + " · naik " + RideFormat.ascent(event.ascent)).font(BrandFont.label)
-                if let eventStats, eventStats.elevation.count >= 2 { ElevationChart(stats: eventStats) }
+                if let eventStats {
+                    Text(RideFormat.km(eventStats.meters) + " · naik " + RideFormat.ascent(eventStats.ascent)).font(BrandFont.label)
+                    if eventStats.elevation.count >= 2 { ElevationChart(stats: eventStats) }
+                    BudgetSummary(budget: event.budget, meters: eventStats.meters)
+                }
                 Divider()
-                BudgetSummary(budget: event.budget, meters: event.meters)
                 ViewThatFits(in: .horizontal) {
                     HStack { eventActions(event) }
                     VStack(alignment: .leading) { eventActions(event) }
