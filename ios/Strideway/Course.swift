@@ -34,6 +34,7 @@ struct RouteShape: Codable {
     var stops: [GeoSample]
     var source: String
     var turns: [RouteTurn]?
+    var activities: [FileActivity]?
 
     var sections: [TrackSegment] {
         var result: [TrackSegment] = []

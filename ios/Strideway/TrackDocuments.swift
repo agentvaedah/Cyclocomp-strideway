@@ -25,6 +25,7 @@ enum TrackDocuments {
         guard data.count <= maxBytes else { throw StrideError("Berkas melebihi batas 12 MB.") }
         var points: [GeoSample]
         var name: String?
+        var activities: [FileActivity]?
         var activity = sport
         switch ext.lowercased() {
         case "gpx":
@@ -37,6 +38,7 @@ enum TrackDocuments {
             let file = try SportTrackFile.decode(data, fileExtension: ext)
             guard file.points.count <= maxPoints else { throw StrideError("Batas lintasan 60.000 titik.") }
             name = file.name
+            activities = file.activities.isEmpty ? nil : file.activities
             activity = file.sport.flatMap(Sport.init(rawValue:)) ?? sport
             points = file.points.map {
                 GeoSample(latitude: $0.latitude, longitude: $0.longitude, altitude: $0.altitude,
@@ -48,7 +50,7 @@ enum TrackDocuments {
             throw StrideError("Lintasan membutuhkan sedikitnya dua titik GPS yang valid.")
         }
         return RouteShape(name: String((name?.isEmpty == false ? name! : fallback).prefix(160)),
-                          sport: activity, samples: points, stops: [], source: ext.uppercased())
+                          sport: activity, samples: points, stops: [], source: ext.uppercased(), activities: activities)
     }
 
     static func gpx(name: String, samples: [GeoSample], sport: Sport? = nil) -> Data {

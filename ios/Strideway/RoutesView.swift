@@ -29,6 +29,7 @@ struct RoutesView: View {
     @State private var working = false
     @State private var error: String?
     @State private var imported: RouteShape?
+    @State private var selectedActivity = 0
     @State private var draftName = ""
     @State private var selected: SavedCourse?
     @State private var plannerSeed: RouteShape?
@@ -111,7 +112,7 @@ struct RoutesView: View {
                     working = true; defer { working = false }
                     do {
                         let shape = try await TrackDocuments.read(url, sport: sport)
-                        imported = shape; draftName = shape.name; sheet = .imported
+                        imported = shape; selectedActivity = 0; draftName = shape.name; sheet = .imported
                     } catch { self.error = "Impor gagal. " + error.localizedDescription }
                 }
             }
@@ -172,10 +173,23 @@ struct RoutesView: View {
                         LabeledContent("Jarak", value: RideFormat.km(RouteStats(shape.samples).meters))
                         Button("Simpan & navigasi") { saveImport(navigate: true) }
                         Button("Simpan rute") { saveImport(navigate: false) }
+                        if let workouts = shape.activities, workouts.count > 1 {
+                            Picker("Aktivitas untuk disimpan di Home", selection: $selectedActivity) {
+                                ForEach(Array(workouts.enumerated()), id: \.offset) { index, workout in
+                                    Text(workout.name ?? "Aktivitas " + String(index+1)).tag(index)
+                                }
+                            }
+                        }
                         if shape.samples.compactMap(\.time).count > 1 {
                             Button("Simpan sebagai aktivitas di Home") {
                                 do {
                                     var copy = shape; copy.name = draftName.isEmpty ? shape.name : draftName
+                                    if let workouts = shape.activities, workouts.indices.contains(selectedActivity) {
+                                        let workout = workouts[selectedActivity]
+                                        copy.samples = Array(shape.samples[workout.start..<workout.end])
+                                        copy.sport = workout.sport.flatMap(Sport.init(rawValue:)) ?? sport
+                                        if workouts.count > 1 { copy.name = workout.name ?? copy.name }
+                                    }
                                     try journal.importActivity(copy)
                                     imported = nil; sheet = nil; nav.tab = .home
                                 } catch { self.error = error.localizedDescription; sheet = nil }

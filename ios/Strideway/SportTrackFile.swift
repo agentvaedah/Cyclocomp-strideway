@@ -11,7 +11,16 @@ struct SportTrackPoint {
     let segment: Int
 }
 
+struct FileActivity: Codable, Identifiable {
+    let start: Int
+    var end: Int
+    let sport: String?
+    var name: String?
+    var id: Int { start }
+}
+
 struct SportTrackFile {
+    var activities = [FileActivity]()
     var name: String?
     var sport: String?
     var points: [SportTrackPoint] = []

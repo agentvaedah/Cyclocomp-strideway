@@ -9,6 +9,7 @@ final class TCXReader: NSObject, XMLParserDelegate {
     private var segment = 0
     private var text = ""
     private var issue: SportTrackFile.ImportIssue?
+    private var currentActivity: FileActivity?
     private var point: Sample?
     private let seconds = ISO8601DateFormatter()
     private let fractions: ISO8601DateFormatter = {
@@ -42,12 +43,15 @@ final class TCXReader: NSObject, XMLParserDelegate {
         path.append(name)
         text = ""
         switch (parent, name) {
-        case ("Activities", "Activity") where track.sport == nil:
+        case ("Activities", "Activity"):
+            let sport: String?
             switch attributes["Sport"]?.lowercased() {
-            case "biking", "cycling": track.sport = "ride"
-            case "running": track.sport = "run"
-            default: break
+            case "biking", "cycling": sport = "ride"
+            case "running": sport = "run"
+            default: sport = nil
             }
+            if track.sport == nil { track.sport = sport }
+            currentActivity = FileActivity(start: track.points.count, end: track.points.count, sport: sport)
         case ("Track", "Trackpoint"): point = Sample()
         default: break
         }
@@ -63,6 +67,14 @@ final class TCXReader: NSObject, XMLParserDelegate {
         let parent = path.last
         let value = text.trimmingCharacters(in: .whitespacesAndNewlines)
         defer { text = "" }
+        if parent == "Activity", ["Notes","Id"].contains(name), !value.isEmpty {
+            currentActivity?.name = String(value.prefix(160))
+        }
+        if parent == "Activities", name == "Activity", var activity = currentActivity {
+            activity.end = track.points.count
+            if activity.end > activity.start { track.activities.append(activity) }
+            currentActivity = nil
+        }
         if parent == "Course", name == "Name", track.name == nil, !value.isEmpty {
             track.name = value
         }
