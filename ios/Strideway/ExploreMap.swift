@@ -136,10 +136,7 @@ struct ExploreMap: UIViewRepresentable {
                 self.parent.onMove(center)
                 if let changed = self.parent.onViewportChange {
                     let bounds = map.visibleCoordinateBounds
-                    let width = bounds.ne.longitude - bounds.sw.longitude
-                    changed(MKCoordinateRegion(center: center, span: .init(
-                        latitudeDelta: min(180, abs(bounds.ne.latitude - bounds.sw.latitude)),
-                        longitudeDelta: min(360, width < 0 ? width + 360 : width))))
+                    changed(MKCoordinateRegion(southwest: bounds.sw, northeast: bounds.ne))
                 }
             }
         }

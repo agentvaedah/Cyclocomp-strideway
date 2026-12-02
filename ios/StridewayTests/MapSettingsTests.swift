@@ -46,8 +46,11 @@ final class MapSettingsTests: XCTestCase {
                                          span: .init(latitudeDelta: 0.2, longitudeDelta: 0.2))
         XCTAssertTrue(jakarta.containsPlace(.init(latitude: -6.18, longitude: 106.82)))
         XCTAssertFalse(jakarta.containsPlace(.init(latitude: 47.61, longitude: -122.33)))
-        let crossing = MKCoordinateRegion(center: .init(latitude: 0, longitude: 179.99),
-                                          span: .init(latitudeDelta: 1, longitudeDelta: 1))
+        let crossing = MKCoordinateRegion(southwest: .init(latitude: -1, longitude: 179.5),
+                                          northeast: .init(latitude: 3, longitude: -179.5))
+        XCTAssertEqual(crossing.center.latitude, 1)
+        XCTAssertEqual(abs(crossing.center.longitude), 180)
+        XCTAssertTrue(crossing.containsPlace(.init(latitude: 2.99, longitude: -179.51)))
         XCTAssertTrue(crossing.containsPlace(.init(latitude: 0, longitude: -179.99)))
         XCTAssertFalse(crossing.containsPlace(.init(latitude: 0, longitude: -170)))
     }

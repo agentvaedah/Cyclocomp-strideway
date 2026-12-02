@@ -258,6 +258,15 @@ struct PlannerView: View {
 
 
 extension MKCoordinateRegion {
+    init(southwest: CLLocationCoordinate2D, northeast: CLLocationCoordinate2D) {
+        let delta = northeast.longitude - southwest.longitude
+        let width = min(360, delta < 0 ? delta + 360 : delta)
+        let midpoint = southwest.longitude + width / 2
+        let longitude = midpoint - 360 * floor((midpoint + 180) / 360)
+        self.init(center: .init(latitude: (southwest.latitude + northeast.latitude) / 2, longitude: longitude),
+                  span: .init(latitudeDelta: northeast.latitude - southwest.latitude, longitudeDelta: width))
+    }
+
     func containsPlace(_ point: CLLocationCoordinate2D) -> Bool {
         let delta = abs(point.longitude - center.longitude)
         return abs(point.latitude - center.latitude) <= span.latitudeDelta / 2 &&
