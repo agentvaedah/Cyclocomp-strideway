@@ -5,6 +5,8 @@ struct RecordingView: View {
     private var journal: RideJournal { recorder.journal }
     @Environment(\.openURL) private var openURL
     @Environment(AppNav.self) private var nav
+    @AppStorage("athlete.ftp") private var ftp = 200
+    @State private var compact = false
     @State private var confirmFinish = false
     @ScaledMetric private var speedSize: CGFloat = 64
 
@@ -17,37 +19,33 @@ struct RecordingView: View {
     }
 
     var body: some View {
+        if journal.ride == nil {
+            StandbyView(recorder: recorder)
+        } else {
+            live
+        }
+    }
+
+    private var live: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                Image("Brand").resizable().scaledToFit().frame(width: 145)
-                    .accessibilityLabel("Strideway")
-                HStack(alignment: .firstTextBaseline) {
-                    Text("Rekam").font(.largeTitle.bold())
+            VStack(alignment: .leading, spacing: 12) {
+                HStack {
+                    Label(status, systemImage: journal.isRecording ? "record.circle.fill" : "pause.circle").foregroundStyle(Color.signal)
                     Spacer()
-                    Label(status, systemImage: journal.isRecording ? "record.circle.fill" : "circle")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(journal.isRecording ? Color.signal : .secondary)
+                    Button(compact ? "Perbesar metrik" : "Perbesar peta") { compact.toggle() }
                 }
-                if journal.ride == nil {
-                    Picker("Olahraga", selection: Binding(get: { journal.plan.sport }, set: { sport in
-                        if sport != journal.plan.sport { try? journal.configure(SessionPlan(sport: sport)) }
-                    })) {
-                        ForEach(Sport.allCases) { Label($0.title, systemImage: $0.icon).tag($0) }
-                    }.pickerStyle(.segmented)
-                } else {
-                    Label(journal.plan.sport.title, systemImage: journal.plan.sport.icon)
-                }
-                if journal.plan.route == nil && journal.ride == nil {
-                    Button("Pilih rute dari Peta") { nav.tab = .routes }
-                }
+                TrackMap(segments: journal.path, follow: true, emptyMessage: "Menunggu titik GPS", planned: journal.plannedPath)
+                    .id(journal.planRevision).frame(height: compact ? 365 : 180)
                 TimelineView(.periodic(from: .now, by: 1)) { timeline in
                     VStack(alignment: .leading, spacing: 12) {
-                        Label("Kecepatan", systemImage: "speedometer").metricLabel()
+                        let running = journal.plan.sport == .run
+                        let speed = journal.speed(at: timeline.date)
+                        Label(running ? "Pace" : "Kecepatan", systemImage: "speedometer").metricLabel()
                         HStack(alignment: .firstTextBaseline, spacing: 8) {
-                            Text(RideFormat.number(journal.speed(at: timeline.date) * 3.6))
-                                .font(.system(size: speedSize, weight: .bold, design: .rounded))
+                            Text(running ? (speed > 0.4 ? RideFormat.duration(1000 / speed) : "—") : RideFormat.number(speed * 3.6))
+                                .font(.custom("StridewaySans-BoldItalic", size: compact ? 36 : speedSize, relativeTo: .largeTitle))
                                 .monospacedDigit().minimumScaleFactor(0.6)
-                            Text("km/jam").font(.headline).foregroundStyle(.secondary)
+                            Text(running ? "min/km" : "km/jam").font(BrandFont.label)
                         }
                         Divider()
                         RideMetrics(meters: journal.ride?.meters ?? 0, elapsed: journal.elapsed(),
@@ -56,9 +54,12 @@ struct RecordingView: View {
                             Divider()
                             Label(route.name, systemImage: "point.topleft.down.to.point.bottomright.curvepath")
                                 .font(.headline)
-                            if let away = journal.ride?.awayFromRoute, away > 75 {
+                            if journal.guidance?.offRoute == true, let away = journal.ride?.awayFromRoute {
                                 Text("Di luar rute · \(RideFormat.number(away, digits: 0)) m dari jalur").foregroundStyle(.orange)
                             } else if let progress = journal.ride?.alongRoute, let matcher = journal.matcher {
+                                if let cue = journal.guidance?.next(at: progress) {
+                                    Text(cue.words + " · " + RideFormat.km(max(0,cue.position-progress))).font(BrandFont.heading)
+                                }
                                 Text("Sisa rute · \(RideFormat.km(max(0, matcher.total - progress)))")
                             }
                             if let budget = journal.plan.budget {
@@ -80,7 +81,7 @@ struct RecordingView: View {
                             Divider()
                             Label(workout.title, systemImage: "timer").font(.headline)
                             if let interval = workout.current(at: journal.elapsed()) {
-                                Text("\(interval.index)/\(workout.steps.count) · \(interval.step.label) · RPE \(interval.step.effort)/10")
+                                Text("\(interval.index)/\(workout.steps.count) · \(interval.step.label) · \(interval.step.target(ftp: ftp))")
                                 Text("Sisa interval · \(RideFormat.duration(interval.remaining))").monospacedDigit()
                             } else { Text("Semua interval selesai.") }
                             if journal.ride == nil {
@@ -96,15 +97,21 @@ struct RecordingView: View {
                 .padding(18)
                 .background(Color.panel, in: RoundedRectangle(cornerRadius: 18))
 
-                Text("Lintasan").font(.title3.bold())
-                TrackMap(segments: journal.path, follow: true,
-                         emptyMessage: journal.isRecording ? "Menunggu titik GPS" : "Lintasan muncul saat merekam",
-                         planned: journal.plannedPath)
-                    .id(journal.planRevision)
-                    .frame(height: 204)
-                if journal.ride != nil {
-                    LabeledContent("Elevasi saat ini", value: RideFormat.ascent(journal.ride?.lastAltitude))
-                    LabeledContent("Total naik", value: RideFormat.ascent(journal.ride?.ascentMeters))
+                if !compact, let ride = journal.ride {
+                    LabeledContent("Kecepatan rata-rata", value: RideFormat.number(ride.averageSpeedKMH) + " km/j")
+                    LabeledContent("Kecepatan maksimal", value: ride.maxSpeed.map { RideFormat.number($0 * 3.6) + " km/j" } ?? "—")
+                    LabeledContent("Elevasi saat ini", value: RideFormat.ascent(ride.lastAltitude))
+                    LabeledContent("Total naik", value: RideFormat.ascent(ride.ascentMeters))
+                    TimelineView(.periodic(from: .now, by: 1)) { tick in
+                        let sensors = recorder.sensors
+                        let metrics = [("HR","hr","bpm"),("Cadence","cadence","rpm"),("Daya","power","W"),
+                                       ("Suhu","temp","°C"),("Tekanan","pressure","hPa"),("Kelembapan","humidity","%")]
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 92))], alignment: .leading) {
+                            ForEach(metrics, id: \.0) { label, key, unit in
+                                BrandMetric(label: label, value: sensors.value(key, at: tick.date).map { RideFormat.number($0, digits: 0) } ?? "—", unit: unit)
+                            }
+                        }
+                    }
                 }
                 if recorder.recovered {
                     Label("Sesi sebelumnya dipulihkan. Lanjutkan dari sini atau simpan perjalanan.",

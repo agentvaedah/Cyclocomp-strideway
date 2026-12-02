@@ -100,6 +100,8 @@ final class RideJournal {
     private(set) var path: [TrackSegment] = []
     private(set) var plan = SessionPlan()
     private(set) var planRevision = UUID()
+    private(set) var guidance: TurnGuidance?
+    private(set) var announcement: String?
     private(set) var matcher: RouteMatcher?
     private(set) var plannedPath: [TrackSegment] = []
     private var filter = TrackFilter()
@@ -126,6 +128,7 @@ final class RideJournal {
         plan = next
         plannedPath = next.route?.sections ?? []
         planRevision = UUID()
+        guidance = next.route.map(TurnGuidance.init)
         matcher = next.route.map { RouteMatcher($0.samples) }
     }
 
@@ -168,6 +171,7 @@ final class RideJournal {
         clockStart = clock
         wallStart = date
         filter = TrackFilter()
+        guidance?.resetFix()
     }
 
     func elapsed(at clock: ContinuousClock.Instant = .now) -> TimeInterval {
@@ -180,12 +184,20 @@ final class RideJournal {
         isRecording ? filter.speed(at: now) : 0
     }
 
-    func append(_ locations: [CLLocation], receivedAt now: Date = .now,
+    func append(_ locations: [CLLocation], sensors: CyclingSensors? = nil, receivedAt now: Date = .now,
                 clock: ContinuousClock.Instant = .now) throws {
         guard let ride, let wallStart, isRecording else { return }
+        announcement = nil
         for fix in locations {
             guard let step = filter.accept(fix, since: wallStart, receivedAt: now) else { continue }
             let point = TrackPoint(ride: ride, step: step)
+            point.heartRate = sensors?.value("hr", at: fix.timestamp).map(Int.init)
+            point.cadence = sensors?.value("cadence", at: fix.timestamp).map(Int.init)
+            point.power = sensors?.value("power", at: fix.timestamp).map(Int.init)
+            if let hr = point.heartRate {
+                ride.heartRateTotal = (ride.heartRateTotal ?? 0) + hr
+                ride.heartRateSamples = (ride.heartRateSamples ?? 0) + 1
+            }
             context.insert(point)
             ride.lastAltitude = point.altitude
             if step.startsSegment { heightCounter.resetWindow() }
@@ -196,7 +208,11 @@ final class RideJournal {
             }
             if let match = matcher?.match(fix.coordinate, near: ride.alongRoute, traveled: step.meters) {
                 ride.awayFromRoute = match.away
-                if match.away <= 75 { ride.alongRoute = match.along }
+                if match.away <= 50 { ride.alongRoute = match.along }
+                if step.startsSegment { guidance?.resetFix() }
+                if let words = guidance?.update(along: match.along, away: match.away, at: fix.timestamp) {
+                    announcement = words
+                }
             }
             ride.pointCount += 1
             ride.meters += step.meters

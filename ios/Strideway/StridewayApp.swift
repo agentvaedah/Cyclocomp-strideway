@@ -50,6 +50,7 @@ private struct RecorderRoot: View {
                     if nav.locked { nav.tab = .record }
                 }
                 .environment(nav)
+                .environment(recorder.sensors)
                 .modelContainer(recorder.journal.container)
                 .tint(.signal)
             } else if failed {
@@ -76,7 +77,7 @@ private struct RecorderRoot: View {
             try FileManager.default.createDirectory(at: config.url.deletingLastPathComponent(),
                                                      withIntermediateDirectories: true)
             let container = try ModelContainer(for: Ride.self, TrackPoint.self, SavedCourse.self, TrainingPlan.self,
-                                               BikePart.self, BikeService.self, configurations: config)
+                                               BikePart.self, BikeService.self, CoachEntry.self, configurations: config)
             let journal = try RideJournal(container: container)
             if journal.ride != nil { nav.tab = .record }
             else if let raw = UserDefaults.standard.string(forKey: "athlete.defaultSport"), let sport = Sport(rawValue: raw) {

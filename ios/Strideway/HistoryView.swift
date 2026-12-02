@@ -18,32 +18,44 @@ struct HistoryView: View {
     let journal: RideJournal
     @Query(filter: #Predicate<Ride> { $0.finished != nil }, sort: \Ride.started, order: .reverse)
     private var rides: [Ride]
+    var body: some View {
+        List { ActivityHistorySections(rides: rides, journal: journal) }.navigationTitle("Riwayat")
+    }
+}
+
+struct ActivityHistorySections: View {
+    let rides: [Ride]
+    let journal: RideJournal
     @State private var search = ""
     @State private var sport: Sport?
     @State private var recent = false
-
+    private var grouped: [Date: [Ride]] {
+        let c = ActivityInsights.calendar
+        let cutoff = c.date(byAdding: .day, value: -30, to: .now) ?? .distantPast
+        let filtered = rides.filter {
+            (sport == nil || $0.sport == sport) && (!recent || $0.started >= cutoff) &&
+            (search.isEmpty || ($0.displayName + " " + $0.sport.title).localizedCaseInsensitiveContains(search))
+        }
+        return Dictionary(grouping: filtered, by: { c.dateInterval(of: .month, for: $0.started)!.start })
+    }
     var body: some View {
-        List {
-            Section {
-                Picker("Olahraga", selection: $sport) {
-                    Text("Semua").tag(nil as Sport?)
-                    ForEach(Sport.allCases) { Text($0.title).tag(Optional($0)) }
-                }
-                Toggle("30 hari terakhir", isOn: $recent)
+        Section {
+            TextField("Cari aktivitas", text: $search)
+            Picker("Olahraga", selection: $sport) {
+                Text("Semua").tag(nil as Sport?)
+                ForEach(Sport.allCases) { Text($0.title).tag(Optional($0)) }
             }
-            Section("Aktivitas") {
-                let filtered = rides.filter { ride in
-                    let month = Calendar.current.date(byAdding: .day, value: -30, to: .now) ?? .distantPast
-                    return (sport == nil || ride.sport == sport) && (!recent || ride.started >= month) &&
-                        (search.isEmpty || (ride.displayName + " " + ride.sport.title).localizedCaseInsensitiveContains(search))
-                }
-                if filtered.isEmpty { Text(rides.isEmpty ? "Belum ada aktivitas tersimpan." : "Tidak ada aktivitas yang cocok.") }
-                ForEach(filtered) { ride in
+            Toggle("30 hari terakhir", isOn: $recent)
+        }
+        let groups = grouped
+        if groups.isEmpty { Text(rides.isEmpty ? "Belum ada aktivitas tersimpan." : "Tidak ada aktivitas yang cocok.") }
+        ForEach(groups.keys.sorted(by: >), id: \.self) { month in
+            Section {
+                ForEach(groups[month] ?? []) { ride in
                     NavigationLink { RideDetail(ride: ride, journal: journal) } label: { RideRow(ride: ride) }
                 }
-            }
+            } header: { Text(month, format: .dateTime.month(.wide).year()) }
         }
-        .navigationTitle("Riwayat").searchable(text: $search, prompt: "Cari aktivitas")
     }
 }
 

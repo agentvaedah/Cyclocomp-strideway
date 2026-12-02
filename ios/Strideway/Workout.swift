@@ -5,7 +5,20 @@ struct WorkoutStep: Codable, Identifiable {
     var id = UUID()
     var label: String
     var minutes: Int
-    var effort: Int // Perceived effort (RPE), usable without a power meter.
+    var effort: Int
+    // Optional fields keep previously stored minute-based plans readable.
+    var exactSeconds: Int?
+    var lowFTP: Double?
+    var highFTP: Double?
+    var cadence: String?
+    var seconds: Int { exactSeconds ?? minutes * 60 }
+
+    func target(ftp: Int) -> String {
+        guard let lowFTP, let highFTP else { return "RPE " + String(effort) + "/10" }
+        let low = Int((Double(ftp) * lowFTP).rounded())
+        let high = Int((Double(ftp) * highFTP).rounded())
+        return String(low) + "–" + String(high) + " W" + (cadence.map { " · " + $0 + " rpm" } ?? "")
+    }
 }
 
 struct Workout: Codable, Identifiable {
@@ -13,12 +26,12 @@ struct Workout: Codable, Identifiable {
     let title: String
     let sport: Sport
     let steps: [WorkoutStep]
-    var minutes: Int { steps.reduce(0) { $0 + $1.minutes } }
+    var minutes: Int { (steps.reduce(0) { $0 + $1.seconds } + 59) / 60 }
 
     func current(at elapsed: Double) -> (step: WorkoutStep, index: Int, remaining: Double)? {
         var end = 0.0
         for (i, step) in steps.enumerated() {
-            end += Double(step.minutes * 60)
+            end += Double(step.seconds)
             if elapsed < end { return (step, i + 1, end - elapsed) }
         }
         return nil

@@ -8,12 +8,34 @@ struct ProfileView: View {
     @AppStorage("athlete.bike") private var bike = ""
     @Query(filter: #Predicate<Ride> { $0.finished != nil }, sort: \Ride.started, order: .reverse) private var rides: [Ride]
 
+    @State private var activities = false
+    @AppStorage("challenge.awards") private var awards = ""
+
     var body: some View {
         NavigationStack {
             List {
+                HStack {
+                    Text("You").font(BrandFont.title)
+                    Spacer()
+                    NavigationLink { AthleteSettings(journal: journal) } label: {
+                        Image(systemName: "gearshape").accessibilityLabel("Pengaturan")
+                    }.buttonStyle(.plain)
+                }.listRowBackground(Color.ink)
                 Section {
                     Label(name.isEmpty ? "Atlet Strideway" : name, systemImage: "person.crop.circle").font(.title2.bold())
                     if !bike.isEmpty { LabeledContent("Sepeda", value: bike) }
+                }
+                Picker("Halaman", selection: $activities) {
+                    Text("Progress").tag(false); Text("Aktivitas").tag(true)
+                }.pickerStyle(.segmented)
+                if activities {
+                    ActivityHistorySections(rides: rides, journal: journal)
+                } else {
+                Section { ProgressCard(rides: rides) }
+                Section("Progress") {
+                    let streak = ActivityInsights.streak(rides, weekly: true)
+                    LabeledContent("Minggu beruntun", value: String(streak.current))
+                    LabeledContent("Streak terpanjang", value: String(streak.longest))
                 }
                 Section("Progres sepanjang waktu") {
                     LabeledContent("Aktivitas", value: "\(rides.count)")
@@ -25,6 +47,19 @@ struct ProfileView: View {
                         }
                     }
                 }
+                Section("Rekor pribadi") {
+                    ForEach(Sport.allCases) { sport in
+                        if let best = rides.filter({ $0.sport == sport && $0.averageSpeedKMH > 0 }).max(by: { $0.averageSpeedKMH < $1.averageSpeedKMH }) {
+                            NavigationLink { RideDetail(ride: best, journal: journal) } label: {
+                                LabeledContent(sport.title + " tercepat", value: RideFormat.number(best.averageSpeedKMH) + " km/j")
+                            }
+                        }
+                    }
+                }
+                if !awards.isEmpty {
+                    Section("Penghargaan") { ForEach(awards.split(separator: "|").map(String.init), id: \.self) { Text($0.replacingOccurrences(of: "@", with: " · ")) } }
+                }
+                }
                 Section {
                     NavigationLink { HistoryView(journal: journal) } label: { Label("Riwayat aktivitas", systemImage: "clock.arrow.circlepath") }
                     NavigationLink {
@@ -34,7 +69,7 @@ struct ProfileView: View {
                     NavigationLink { AthleteSettings(journal: journal) } label: { Label("Pengaturan", systemImage: "gearshape") }
                 }
             }
-            .navigationTitle("Profil")
+            .scrollContentBackground(.hidden).background(Color.ink).navigationBarTitleDisplayMode(.inline)
         }
     }
 }
@@ -45,6 +80,7 @@ private struct AthleteSettings: View {
     @AppStorage("athlete.bike") private var bike = ""
     @AppStorage("athlete.weeklyKM") private var goal = 75
     @AppStorage("athlete.defaultSport") private var sport = Sport.ride.rawValue
+    @AppStorage("record.voice") private var voice = false
     @AppStorage("record.autoLock") private var lock = false
     @AppStorage("appearance.theme") private var theme = AppTheme.system
     @State private var keySettings = false
@@ -68,7 +104,9 @@ private struct AthleteSettings: View {
                     ForEach(AppTheme.allCases, id: \.self) { Text($0.rawValue).tag($0) }
                 }
             }
-            Section("Rekam") { Toggle("Kunci sentuhan saat mulai", isOn: $lock) }
+            NavigationLink("Perangkat Bluetooth") { DeviceSettings() }
+            NavigationLink("Tes FTP dan zona HR/daya") { ZoneSettings() }
+            Section("Rekam") { Toggle("Kunci sentuhan saat mulai", isOn: $lock); Toggle("Suara belokan dan interval", isOn: $voice) }
             Section("AI Coach") { Button("Kunci dan model OpenRouter") { keySettings = true } }
         }
         .navigationTitle("Pengaturan")

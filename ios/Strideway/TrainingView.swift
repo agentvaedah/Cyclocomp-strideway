@@ -44,15 +44,17 @@ struct TrainingView: View {
                 Section("Pustaka sesi") {
                     Picker("Olahraga", selection: $sport) { ForEach(Sport.allCases) { Text($0.title).tag($0) } }
                     Picker("Level", selection: $level) {
-                        Text("Pemula").tag(0); Text("Menengah").tag(1); Text("Lanjut").tag(2)
+                        Text("Pemula").tag(0); Text("Menengah").tag(1); Text("Lanjut").tag(2); Text("Elite").tag(3)
                     }
-                    ForEach(0..<4) { kind in
-                        let workout = Workout.build(kind: kind, sport: sport, level: level)
+                    let library = sport == .ride ? CyclingWorkouts.library(level: level) :
+                        (0..<4).map { Workout.build(kind: $0, sport: .run, level: level) }
+                    ForEach(library, id: \.title) { workout in
                         Button { selected = workout } label: {
                             LabeledContent(workout.title, value: "\(workout.minutes) menit")
                         }
                     }
                 }
+                NavigationLink("Tes FTP dan zona") { ZoneSettings() }
                 Button { nav.coach = true } label: { Label("Tanya AI Coach", systemImage: "message") }
             }
             .navigationTitle("Latihan")
@@ -84,7 +86,7 @@ private struct PlanEditor: View {
                     Picker("Fokus", selection: $focus) { Text("Daya tahan").tag(0); Text("Kecepatan").tag(1) }
                     DatePicker("Tanggal target", selection: $date, in: Date.now..., displayedComponents: .date)
                     Picker("Level", selection: $level) {
-                        Text("Pemula").tag(0); Text("Menengah").tag(1); Text("Lanjut").tag(2)
+                        Text("Pemula").tag(0); Text("Menengah").tag(1); Text("Lanjut").tag(2); Text("Elite").tag(3)
                     }
                 }
                 Section("Hari latihan") {
@@ -121,6 +123,7 @@ private struct PlanEditor: View {
 
 private struct WorkoutDetail: View {
     let workout: Workout
+    @AppStorage("athlete.ftp") private var ftp = 200
     let journal: RideJournal
     @Environment(AppNav.self) private var nav
     @Environment(\.dismiss) private var dismiss
@@ -132,9 +135,9 @@ private struct WorkoutDetail: View {
                     Label(workout.sport.title, systemImage: workout.sport.icon)
                     LabeledContent("Durasi", value: "\(workout.minutes) menit")
                 }
-                Section("Interval · skala usaha 1–10") {
+                Section("Interval dan target") {
                     ForEach(workout.steps) { step in
-                        LabeledContent(step.label, value: "\(step.minutes) menit · RPE \(step.effort)")
+                        LabeledContent(step.label, value: RideFormat.duration(Double(step.seconds)) + " · " + step.target(ftp: ftp))
                     }
                 }
                 Button { select() } label: { Label("Pakai latihan di Rekam", systemImage: "play.fill") }

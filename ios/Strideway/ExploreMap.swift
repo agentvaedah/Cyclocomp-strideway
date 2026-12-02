@@ -68,13 +68,14 @@ struct ExploreMap: UIViewRepresentable {
                                           edgePadding: .init(top: 135, left: 44, bottom: 130, right: 55), animated: true)
             }
         }
-        if let style = map.style { c.layers(style) }
+        if let style = map.style, c.lastLanes != cycleLanes || c.lastPOI != showPOI { c.layers(style) }
     }
 
     final class Coordinator: NSObject, MLNMapViewDelegate {
         var parent: ExploreMap
         var focus, revision: UUID?
         var pitch: Bool?
+        var lastLanes, lastPOI: Bool?
         init(parent: ExploreMap) { self.parent = parent }
 
         @objc func tap(_ sender: UITapGestureRecognizer) {
@@ -92,6 +93,7 @@ struct ExploreMap: UIViewRepresentable {
         func mapView(_ map: MLNMapView, lineWidthForPolylineAnnotation annotation: MLNPolyline) -> CGFloat { 4 }
 
         func layers(_ style: MLNStyle) {
+            lastLanes = parent.cycleLanes; lastPOI = parent.showPOI
             if parent.cycleLanes && style.source(withIdentifier: "stride-cycle") == nil {
                 let tiles = MLNRasterTileSource(identifier: "stride-cycle",
                     tileURLTemplates: ["https://a.tile-cyclosm.openstreetmap.fr/cyclosm-lite/{z}/{x}/{y}.png"],
@@ -108,7 +110,7 @@ struct ExploreMap: UIViewRepresentable {
 @MainActor @Observable
 final class MapLocation: NSObject, @preconcurrency CLLocationManagerDelegate {
     private let manager = CLLocationManager()
-    var coordinate: CLLocationCoordinate2D?
+    var focus: MapFocus?
     var message: String?
     private var requested = false
     override init() { super.init(); manager.delegate = self; manager.desiredAccuracy = kCLLocationAccuracyHundredMeters }
@@ -126,7 +128,7 @@ final class MapLocation: NSObject, @preconcurrency CLLocationManagerDelegate {
     }
     func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
         requested = false
-        coordinate = locations.last?.coordinate
+        if let coordinate = locations.last?.coordinate { focus = MapFocus(points: [coordinate]); message = nil }
     }
     func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
         requested = false

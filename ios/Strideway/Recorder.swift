@@ -1,9 +1,13 @@
+import AVFoundation
 import CoreLocation
 import Observation
 
 @MainActor @Observable
 final class Recorder: NSObject, @preconcurrency CLLocationManagerDelegate {
     let journal: RideJournal
+    let sensors = CyclingSensors()
+    private let speech = AVSpeechSynthesizer()
+    private var lastInterval: Int?
     private let manager = CLLocationManager()
     private var timer: Timer?
     private(set) var waitingForPermission = false
@@ -54,6 +58,8 @@ final class Recorder: NSObject, @preconcurrency CLLocationManagerDelegate {
     private func stopUpdates() {
         timer?.invalidate()
         timer = nil
+        speech.stopSpeaking(at: .immediate)
+        lastInterval = nil
         manager.stopUpdatingLocation()
         manager.allowsBackgroundLocationUpdates = false
         waitingForPermission = false
@@ -78,6 +84,10 @@ final class Recorder: NSObject, @preconcurrency CLLocationManagerDelegate {
     func checkpoint() {
         guard journal.isRecording else { return }
         persist { try journal.checkpoint() }
+        if let interval = journal.plan.workout?.current(at: journal.elapsed()), lastInterval != interval.index {
+            lastInterval = interval.index
+            say("Interval " + String(interval.index) + ". " + interval.step.label)
+        }
     }
 
     @discardableResult
@@ -129,9 +139,17 @@ final class Recorder: NSObject, @preconcurrency CLLocationManagerDelegate {
     func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
         guard journal.isRecording else { return }
         let before = journal.ride?.pointCount
-        if persist({ try journal.append(locations) }), before != journal.ride?.pointCount {
+        if persist({ try journal.append(locations, sensors: sensors) }), before != journal.ride?.pointCount {
             notice = nil
+            if let words = journal.announcement { say(words) }
         }
+    }
+
+    private func say(_ words: String) {
+        guard UserDefaults.standard.bool(forKey: "record.voice") else { return }
+        let utterance = AVSpeechUtterance(string: words)
+        utterance.voice = AVSpeechSynthesisVoice(language: "id-ID")
+        speech.speak(utterance)
     }
 
     func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {

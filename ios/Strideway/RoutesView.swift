@@ -101,7 +101,8 @@ struct RoutesView: View {
                     }
                 }.padding(12)
             }.toolbar(.hidden, for: .navigationBar)
-            .onChange(of: location.coordinate?.latitude) { _,_ in if let p = location.coordinate { focus = .init(points: [p]) } }
+            .onChange(of: location.focus?.id) { _,_ in focus = location.focus }
+            .onChange(of: nav.tab) { _,tab in if tab != .routes { sheet = nil } }
             .onChange(of: location.message) { _,v in if let v { error = v; location.message = nil } }
             .sheet(item: $sheet, content: modal)
             .fileImporter(isPresented: $importing, allowedContentTypes: TrackDocuments.types) { result in
