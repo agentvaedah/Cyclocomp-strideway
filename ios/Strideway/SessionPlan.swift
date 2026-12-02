@@ -30,9 +30,11 @@ struct RouteMatcher {
         total = distance
     }
 
-    func match(_ location: CLLocationCoordinate2D, near previous: Double?) -> (along: Double, away: Double)? {
+    func match(_ location: CLLocationCoordinate2D, near previous: Double?, traveled: Double = 0) -> (along: Double, away: Double)? {
         let p = MKMapPoint(location)
         let scale = MKMetersPerMapPointAtLatitude(location.latitude)
+        // At a shared road, prefer the leg reached by advancing the measured travel distance.
+        let expected = previous.map { $0 + traveled } ?? 0
         var best: (along: Double, away: Double)?
         for leg in legs {
             let x = p.x - leg.a.x, y = p.y - leg.a.y
@@ -42,7 +44,7 @@ struct RouteMatcher {
             if let b = best {
                 if away > b.away + 2 { continue }
                 if abs(away - b.away) <= 2,
-                   abs(along - (previous ?? 0)) >= abs(b.along - (previous ?? 0)) { continue }
+                   abs(along - expected) >= abs(b.along - expected) { continue }
             }
             best = (along, away)
         }

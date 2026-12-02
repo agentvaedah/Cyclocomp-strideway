@@ -147,6 +147,16 @@ private final class StubTransport: URLProtocol {
         XCTAssertEqual(try journal.samples(for: archived).first?.altitude, 20)
     }
 
+    func testRouteMatcherReturnsAlongRetracedRoad() throws {
+        let matcher = RouteMatcher([a, b, a])
+        let middle = CLLocationCoordinate2D(latitude: a.latitude, longitude: (a.longitude + b.longitude) / 2)
+        let turn = try XCTUnwrap(matcher.match(b.coordinate, near: 0, traveled: matcher.total / 2))
+        let returning = try XCTUnwrap(matcher.match(middle, near: turn.along, traveled: matcher.total / 4))
+        let finish = try XCTUnwrap(matcher.match(a.coordinate, near: returning.along, traveled: matcher.total / 4))
+        XCTAssertEqual(returning.along, matcher.total * 0.75, accuracy: 1)
+        XCTAssertEqual(finish.along, matcher.total, accuracy: 1)
+    }
+
     func testRouteMatcherDoesNotProjectAcrossImportedGaps() throws {
         var c = GeoSample(latitude: -5, longitude: 106, segment: 1)
         var d = c

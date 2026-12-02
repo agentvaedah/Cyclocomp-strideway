@@ -172,7 +172,7 @@ final class RideJournal {
                     if ride.ascentMeters == nil { ride.ascentMeters = 0 }
                 }
             }
-            if let match = matcher?.match(fix.coordinate, near: ride.alongRoute) {
+            if let match = matcher?.match(fix.coordinate, near: ride.alongRoute, traveled: step.meters) {
                 ride.awayFromRoute = match.away
                 if match.away <= 75 { ride.alongRoute = match.along }
             }
