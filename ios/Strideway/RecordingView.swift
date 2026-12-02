@@ -4,6 +4,7 @@ struct RecordingView: View {
     let recorder: Recorder
     private var journal: RideJournal { recorder.journal }
     @Environment(\.openURL) private var openURL
+    @Environment(AppNav.self) private var nav
     @State private var confirmFinish = false
     @ScaledMetric private var speedSize: CGFloat = 64
 
@@ -27,6 +28,18 @@ struct RecordingView: View {
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(journal.isRecording ? Color.signal : .secondary)
                 }
+                if journal.ride == nil {
+                    Picker("Olahraga", selection: Binding(get: { journal.plan.sport }, set: { sport in
+                        if sport != journal.plan.sport { try? journal.configure(SessionPlan(sport: sport)) }
+                    })) {
+                        ForEach(Sport.allCases) { Label($0.title, systemImage: $0.icon).tag($0) }
+                    }.pickerStyle(.segmented)
+                } else {
+                    Label(journal.plan.sport.title, systemImage: journal.plan.sport.icon)
+                }
+                if journal.plan.route == nil && journal.ride == nil {
+                    Button("Pilih rute dari Peta") { nav.tab = .routes }
+                }
                 TimelineView(.periodic(from: .now, by: 1)) { timeline in
                     VStack(alignment: .leading, spacing: 12) {
                         Label("Kecepatan", systemImage: "speedometer").metricLabel()
@@ -39,6 +52,45 @@ struct RecordingView: View {
                         Divider()
                         RideMetrics(meters: journal.ride?.meters ?? 0, elapsed: journal.elapsed(),
                                     moving: journal.ride?.moving ?? 0)
+                        if let route = journal.plan.route {
+                            Divider()
+                            Label(route.name, systemImage: "point.topleft.down.to.point.bottomright.curvepath")
+                                .font(.headline)
+                            if let away = journal.ride?.awayFromRoute, away > 75 {
+                                Text("Di luar rute · \(RideFormat.number(away, digits: 0)) m dari jalur").foregroundStyle(.orange)
+                            } else if let progress = journal.ride?.alongRoute, let matcher = journal.matcher {
+                                Text("Sisa rute · \(RideFormat.km(max(0, matcher.total - progress)))")
+                            }
+                            if let budget = journal.plan.budget {
+                                let time = journal.ride.map { max(0, timeline.date.timeIntervalSince($0.started)) } ?? 0
+                                let remaining = Double(budget.limitMinutes * 60) - time
+                                Text("\(remaining >= 0 ? "Sisa COT" : "Lewat COT") · \(RideFormat.duration(abs(remaining)))")
+                                    .monospacedDigit()
+                            }
+                            if journal.ride == nil {
+                                Button("Lepas rute") {
+                                    var plan = journal.plan
+                                    plan.route = nil
+                                    plan.budget = nil
+                                    try? journal.configure(plan)
+                                }
+                            }
+                        }
+                        if let workout = journal.plan.workout {
+                            Divider()
+                            Label(workout.title, systemImage: "timer").font(.headline)
+                            if let interval = workout.current(at: journal.elapsed()) {
+                                Text("\(interval.index)/\(workout.steps.count) · \(interval.step.label) · RPE \(interval.step.effort)/10")
+                                Text("Sisa interval · \(RideFormat.duration(interval.remaining))").monospacedDigit()
+                            } else { Text("Semua interval selesai.") }
+                            if journal.ride == nil {
+                                Button("Lepas latihan") {
+                                    var plan = journal.plan
+                                    plan.workout = nil
+                                    try? journal.configure(plan)
+                                }
+                            }
+                        }
                     }
                 }
                 .padding(18)
@@ -46,8 +98,13 @@ struct RecordingView: View {
 
                 Text("Lintasan").font(.title3.bold())
                 TrackMap(segments: journal.path, follow: true,
-                         emptyMessage: journal.isRecording ? "Menunggu titik GPS" : "Lintasan muncul saat merekam")
+                         emptyMessage: journal.isRecording ? "Menunggu titik GPS" : "Lintasan muncul saat merekam",
+                         planned: journal.plannedPath)
                     .frame(height: 204)
+                if journal.ride != nil {
+                    LabeledContent("Elevasi saat ini", value: RideFormat.ascent(journal.ride?.lastAltitude))
+                    LabeledContent("Total naik", value: RideFormat.ascent(journal.ride?.ascentMeters))
+                }
                 if recorder.recovered {
                     Label("Sesi sebelumnya dipulihkan. Lanjutkan dari sini atau simpan perjalanan.",
                           systemImage: "arrow.counterclockwise.circle")
@@ -69,7 +126,15 @@ struct RecordingView: View {
             .frame(maxWidth: 650)
         }
         .background(Color.ink)
-        .safeAreaInset(edge: .bottom) { controls.padding(.horizontal, 20).padding(.vertical, 10).background(Color.ink) }
+        .safeAreaInset(edge: .bottom) {
+            VStack(spacing: 6) {
+                if journal.isRecording {
+                    Button { nav.locked = true } label: { Label("Kunci sentuhan", systemImage: "lock") }
+                        .buttonStyle(.bordered)
+                }
+                controls
+            }.padding(.horizontal, 20).padding(.vertical, 10).background(Color.ink)
+        }
         .confirmationDialog("Simpan dan akhiri perjalanan?", isPresented: $confirmFinish, titleVisibility: .visible) {
             Button("Simpan perjalanan") { recorder.finish() }
             Button("Batal", role: .cancel) {}

@@ -11,6 +11,18 @@ final class Ride: Identifiable {
     var moving = 0.0
     var elapsed = 0.0
     var pointCount = 0
+    var title: String?
+    var sportRaw: String?
+    @Attribute(.externalStorage) var planData: Data?
+    var workoutID: UUID?
+    var alongRoute: Double?
+    var awayFromRoute: Double?
+    var lastAltitude: Double?
+    var altitudeAnchor: Double?
+    var ascentMeters: Double?
+    var maxSpeed: Double?
+    var sport: Sport { sportRaw.flatMap(Sport.init(rawValue:)) ?? .ride }
+    var displayName: String { title ?? (sport == .ride ? "Perjalanan sepeda" : "Aktivitas lari") }
 
     init(started: Date) {
         self.id = UUID()
@@ -26,6 +38,7 @@ final class TrackPoint {
     var latitude: Double
     var longitude: Double
     var timestamp: Date
+    var altitude: Double?
 
     init(ride: Ride, step: TrackStep) {
         rideID = ride.id
@@ -34,6 +47,8 @@ final class TrackPoint {
         latitude = step.location.coordinate.latitude
         longitude = step.location.coordinate.longitude
         timestamp = step.location.timestamp
+        altitude = step.location.verticalAccuracy >= 0 && step.location.verticalAccuracy <= 30
+            ? step.location.altitude : nil
     }
 }
 
@@ -60,6 +75,9 @@ final class RideJournal {
     var context: ModelContext { container.mainContext }
     private(set) var ride: Ride?
     private(set) var path: [TrackSegment] = []
+    private(set) var plan = SessionPlan()
+    private(set) var matcher: RouteMatcher?
+    private(set) var plannedPath: [TrackSegment] = []
     private var filter = TrackFilter()
     private var wallStart: Date?
     private var clockStart: ContinuousClock.Instant?
@@ -72,7 +90,29 @@ final class RideJournal {
         var draft = FetchDescriptor<Ride>(predicate: #Predicate { $0.finished == nil })
         draft.fetchLimit = 1
         ride = try context.fetch(draft).first
-        if let ride { path = try path(for: ride) }
+        if let ride {
+            path = try path(for: ride)
+            if let data = ride.planData { try configure(JSONDecoder().decode(SessionPlan.self, from: data), restoring: true) }
+        }
+    }
+
+    func configure(_ next: SessionPlan, restoring: Bool = false) throws {
+        guard restoring || ride == nil else { throw StrideError("Simpan sesi yang sedang berjalan sebelum mengganti pilihan.") }
+        plan = next
+        plannedPath = next.route?.sections ?? []
+        matcher = next.route.map { RouteMatcher($0.samples) }
+    }
+
+    func samples(for ride: Ride) throws -> [GeoSample] {
+        let id = ride.id
+        let query = FetchDescriptor<TrackPoint>(predicate: #Predicate { $0.rideID == id },
+                                                sortBy: [SortDescriptor(\.sequence)])
+        var section = 0
+        return try context.fetch(query).map { p in
+            if p.startsSegment { section += 1 }
+            return GeoSample(latitude: p.latitude, longitude: p.longitude, altitude: p.altitude,
+                             time: p.timestamp, segment: section)
+        }
     }
 
     func path(for ride: Ride) throws -> [TrackSegment] {
@@ -90,6 +130,10 @@ final class RideJournal {
         guard !isRecording else { return }
         if ride == nil {
             let newRide = Ride(started: date)
+            newRide.sportRaw = plan.sport.rawValue
+            newRide.title = plan.workout?.title ?? plan.route?.name
+            newRide.planData = try JSONEncoder().encode(plan)
+            newRide.workoutID = plan.workout?.id
             context.insert(newRide)
             ride = newRide
         }
@@ -115,7 +159,24 @@ final class RideJournal {
         guard let ride, let wallStart, isRecording else { return }
         for fix in locations {
             guard let step = filter.accept(fix, since: wallStart, receivedAt: now) else { continue }
-            context.insert(TrackPoint(ride: ride, step: step))
+            let point = TrackPoint(ride: ride, step: step)
+            context.insert(point)
+            ride.lastAltitude = point.altitude
+            if step.startsSegment || point.altitude == nil { ride.altitudeAnchor = nil }
+            if let h = point.altitude {
+                if let anchor = ride.altitudeAnchor, abs(h - anchor) >= 3 {
+                    ride.ascentMeters = (ride.ascentMeters ?? 0) + max(0, h - anchor)
+                    ride.altitudeAnchor = h
+                } else if ride.altitudeAnchor == nil {
+                    ride.altitudeAnchor = h
+                    if ride.ascentMeters == nil { ride.ascentMeters = 0 }
+                }
+            }
+            if let match = matcher?.match(fix.coordinate, near: ride.alongRoute) {
+                ride.awayFromRoute = match.away
+                if match.away <= 75 { ride.alongRoute = match.along }
+            }
+            ride.maxSpeed = max(ride.maxSpeed ?? 0, filter.speed(at: now))
             ride.pointCount += 1
             ride.meters += step.meters
             ride.moving += step.moving
@@ -147,6 +208,7 @@ final class RideJournal {
         if ride?.finished != nil {
             ride = nil
             path = []
+            try configure(SessionPlan(sport: plan.sport))
         }
     }
 }

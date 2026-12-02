@@ -106,7 +106,7 @@
 				PRODUCT_BUNDLE_IDENTIFIER = id.web.agentvaedah.strideway.prototype;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				CURRENT_PROJECT_VERSION = 1;
-				MARKETING_VERSION = 0.1;
+				MARKETING_VERSION = 0.2;
 				INFOPLIST_FILE = Info.plist;
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
@@ -119,7 +119,7 @@
 				PRODUCT_BUNDLE_IDENTIFIER = id.web.agentvaedah.strideway.prototype;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				CURRENT_PROJECT_VERSION = 1;
-				MARKETING_VERSION = 0.1;
+				MARKETING_VERSION = 0.2;
 				INFOPLIST_FILE = Info.plist;
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
@@ -189,7 +189,7 @@
 				PRODUCT_BUNDLE_IDENTIFIER = id.web.agentvaedah.strideway.prototype.tests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				CURRENT_PROJECT_VERSION = 1;
-				MARKETING_VERSION = 0.1;
+				MARKETING_VERSION = 0.2;
 				GENERATE_INFOPLIST_FILE = YES;
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Strideway.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Strideway";
@@ -202,7 +202,7 @@
 				PRODUCT_BUNDLE_IDENTIFIER = id.web.agentvaedah.strideway.prototype.tests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				CURRENT_PROJECT_VERSION = 1;
-				MARKETING_VERSION = 0.1;
+				MARKETING_VERSION = 0.2;
 				GENERATE_INFOPLIST_FILE = YES;
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Strideway.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Strideway";

@@ -1,0 +1,46 @@
+name: iOS
+
+on:
+  pull_request:
+    paths: ['ios/**', '.github/workflows/ios.yml']
+  push:
+    branches: [main]
+    paths: ['ios/**', '.github/workflows/ios.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ios:
+    name: iPhone Simulator tests and unsigned device build
+    runs-on: macos-15
+    timeout-minutes: 35
+    defaults:
+      run:
+        working-directory: ios
+    steps:
+      - uses: actions/checkout@v4
+      - name: Select an iPhone supported by Xcode
+        run: |
+          xcodebuild -version
+          xcodebuild -project Strideway.xcodeproj -scheme Strideway -showdestinations > "$RUNNER_TEMP/destinations"
+          DEVICE_ID=$(sed -nE '/platform:iOS Simulator,.*name:iPhone/s/.*id:([A-Fa-f0-9-]{36}),.*/\1/p' "$RUNNER_TEMP/destinations" | head -1)
+          if [ -z "$DEVICE_ID" ]; then cat "$RUNNER_TEMP/destinations"; exit 1; fi
+          echo "DEVICE_ID=$DEVICE_ID" >> "$GITHUB_ENV"
+      - name: Test on iPhone Simulator
+        run: |
+          xcodebuild -project Strideway.xcodeproj -scheme Strideway \
+            -destination "platform=iOS Simulator,id=$DEVICE_ID" -parallel-testing-enabled NO \
+            -resultBundlePath "$RUNNER_TEMP/Strideway.xcresult" test
+      - name: Compile Release for iPhone
+        run: |
+          xcodebuild -project Strideway.xcodeproj -scheme Strideway -configuration Release \
+            -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO build
+      - name: Preserve test diagnostics on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: strideway-ios-xctest
+          path: ${{ runner.temp }}/Strideway.xcresult
+          retention-days: 7

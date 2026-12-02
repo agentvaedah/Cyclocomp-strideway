@@ -15,17 +15,33 @@ struct StridewayApp: App {
 private struct RecorderRoot: View {
     @State private var recorder: Recorder?
     @State private var failed = false
+    @State private var nav = AppNav()
+    @AppStorage("record.autoLock") private var autoLock = false
     @Environment(\.scenePhase) private var phase
 
     var body: some View {
         Group {
             if let recorder {
-                TabView {
+                TabView(selection: $nav.tab) {
+                    HomeView(journal: recorder.journal)
+                        .tabItem { Label("Beranda", systemImage: "house") }.tag(AppTab.home)
+                    RoutesView(journal: recorder.journal)
+                        .tabItem { Label("Peta", systemImage: "map") }.tag(AppTab.routes)
                     RecordingView(recorder: recorder)
-                        .tabItem { Label("Rekam", systemImage: "record.circle") }
-                    HistoryView(journal: recorder.journal)
-                        .tabItem { Label("Riwayat", systemImage: "clock.arrow.circlepath") }
+                        .tabItem { Label("Rekam", systemImage: "record.circle") }.tag(AppTab.record)
+                    TrainingView(journal: recorder.journal)
+                        .tabItem { Label("Latihan", systemImage: "figure.run") }.tag(AppTab.training)
+                    ProfileView(journal: recorder.journal)
+                        .tabItem { Label("Profil", systemImage: "person.crop.circle") }.tag(AppTab.profile)
                 }
+                .allowsHitTesting(!nav.locked).accessibilityHidden(nav.locked)
+                .overlay { if nav.locked { TouchShield { nav.locked = false } } }
+                .sheet(isPresented: $nav.coach) { CoachView(journal: recorder.journal) }
+                .onChange(of: recorder.journal.isRecording) { _, active in
+                    nav.locked = active && autoLock
+                    if nav.locked { nav.tab = .record }
+                }
+                .environment(nav)
                 .modelContainer(recorder.journal.container)
                 .tint(.signal)
             } else if failed {
@@ -51,8 +67,14 @@ private struct RecorderRoot: View {
             let config = ModelConfiguration(cloudKitDatabase: .none)
             try FileManager.default.createDirectory(at: config.url.deletingLastPathComponent(),
                                                      withIntermediateDirectories: true)
-            let container = try ModelContainer(for: Ride.self, TrackPoint.self, configurations: config)
-            recorder = try Recorder(journal: RideJournal(container: container))
+            let container = try ModelContainer(for: Ride.self, TrackPoint.self, SavedCourse.self, TrainingPlan.self,
+                                               BikePart.self, BikeService.self, configurations: config)
+            let journal = try RideJournal(container: container)
+            if journal.ride != nil { nav.tab = .record }
+            else if let raw = UserDefaults.standard.string(forKey: "athlete.defaultSport"), let sport = Sport(rawValue: raw) {
+                try journal.configure(SessionPlan(sport: sport))
+            }
+            recorder = Recorder(journal: journal)
             failed = false
         } catch {
             failed = true
