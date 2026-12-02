@@ -51,7 +51,7 @@ struct TrackFilter {
         let distance = fix.distance(from: previous)
         guard distance >= max(3, min(fix.horizontalAccuracy, previous.horizontalAccuracy) / 2) else {
             metersPerSecond = max(0, fix.speed)
-            return nil
+            return TrackStep(location: fix, startsSegment: false)
         }
         anchor = fix
         let speed = fix.speed >= 0 ? fix.speed : inferred

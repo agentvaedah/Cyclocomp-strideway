@@ -200,6 +200,15 @@ final class RideJournal {
         announcement = nil
         for fix in locations {
             guard let step = filter.accept(fix, since: wallStart, receivedAt: now) else { continue }
+            if let match = matcher?.match(fix.coordinate, near: ride.alongRoute, traveled: step.meters) {
+                ride.awayFromRoute = match.away
+                if match.away <= 50 { ride.alongRoute = match.along }
+                if step.startsSegment { guidance?.resetFix() }
+                if let words = guidance?.update(along: match.along, away: match.away, at: fix.timestamp) {
+                    announcement = words
+                }
+            }
+            guard step.startsSegment || step.meters > 0 else { continue }
             let point = TrackPoint(ride: ride, step: step)
             point.heartRate = sensors?.value("hr", at: fix.timestamp).map(Int.init)
             point.cadence = sensors?.value("cadence", at: fix.timestamp).map(Int.init)
@@ -215,14 +224,6 @@ final class RideJournal {
                 let before = heightCounter.gain
                 heightCounter.add(distance: ride.meters + step.meters, height: h)
                 ride.ascentMeters = (ride.ascentMeters ?? 0) + (heightCounter.gain - before)
-            }
-            if let match = matcher?.match(fix.coordinate, near: ride.alongRoute, traveled: step.meters) {
-                ride.awayFromRoute = match.away
-                if match.away <= 50 { ride.alongRoute = match.along }
-                if step.startsSegment { guidance?.resetFix() }
-                if let words = guidance?.update(along: match.along, away: match.away, at: fix.timestamp) {
-                    announcement = words
-                }
             }
             ride.pointCount += 1
             ride.meters += step.meters
