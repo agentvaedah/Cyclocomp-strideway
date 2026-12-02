@@ -19,6 +19,7 @@ private struct RecorderRoot: View {
     @State private var failed = false
     @State private var splash = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var mapAccess = MapboxAccess()
     @State private var nav = AppNav()
     @AppStorage("record.autoLock") private var autoLock = false
     @Environment(\.scenePhase) private var phase
@@ -51,6 +52,7 @@ private struct RecorderRoot: View {
                     nav.locked = active && autoLock
                     if nav.locked { nav.tab = .record }
                 }
+                .environment(mapAccess)
                 .environment(nav)
                 .environment(recorder.sensors)
                 .modelContainer(recorder.journal.container)
@@ -69,7 +71,7 @@ private struct RecorderRoot: View {
         }
         .task { if recorder == nil { load() } }
         .onChange(of: phase) { _, phase in
-            if phase != .active { recorder?.checkpoint() }
+            if phase == .active { mapAccess.reload() } else { recorder?.checkpoint() }
         }
     }
 

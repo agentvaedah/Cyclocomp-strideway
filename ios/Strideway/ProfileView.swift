@@ -105,6 +105,7 @@ private struct AthleteSettings: View {
                     ForEach(AppTheme.allCases, id: \.self) { Text($0.rawValue).tag($0) }
                 }
             }
+            NavigationLink("Peta") { MapSettings() }
             NavigationLink("Privacy Zone") { PrivacySettings() }
             NavigationLink("Perangkat Bluetooth") { DeviceSettings() }
             NavigationLink("Tes FTP dan zona HR/daya") { ZoneSettings() }

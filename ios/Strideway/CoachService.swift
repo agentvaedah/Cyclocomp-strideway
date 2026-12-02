@@ -1,13 +1,17 @@
 import Foundation
 import Security
 
-enum CoachCredential {
-    private static let query: [String: Any] = [
+struct KeychainCredential {
+    static let coach = Self(service: "id.web.agentvaedah.strideway.coach", account: "openrouter")
+    static let mapbox = Self(service: "id.web.agentvaedah.strideway.map", account: "mapbox")
+    let service: String
+    let account: String
+    private var query: [String: Any] { [
         kSecClass as String: kSecClassGenericPassword,
-        kSecAttrService as String: "id.web.agentvaedah.strideway.coach",
-        kSecAttrAccount as String: "openrouter"
-    ]
-    static func read() throws -> String? {
+        kSecAttrService as String: service,
+        kSecAttrAccount as String: account
+    ] }
+    func read() throws -> String? {
         var request = query
         request[kSecReturnData as String] = true
         var result: CFTypeRef?
@@ -17,7 +21,7 @@ enum CoachCredential {
               let key = String(data: data, encoding: .utf8) else { throw StrideError("Keychain tidak dapat dibaca.") }
         return key
     }
-    static func set(_ value: String?) throws {
+    func set(_ value: String?) throws {
         if let value {
             let update: [String: Any] = [kSecValueData as String: Data(value.utf8),
                                          kSecAttrAccessible as String: kSecAttrAccessibleWhenUnlockedThisDeviceOnly]

@@ -125,7 +125,7 @@ struct CoachView: View {
         clearAnswer()
         guard question.count <= 4000 else { error = "Batas pertanyaan 4.000 karakter."; return }
         do {
-            guard try CoachCredential.read() != nil else { error = "Simpan kunci OpenRouter milik Anda terlebih dahulu."; keys = true; return }
+            guard try KeychainCredential.coach.read() != nil else { error = "Simpan kunci OpenRouter milik Anda terlebih dahulu."; keys = true; return }
             consent = CoachRequest(model: model, content: "\(context)\n\nPertanyaan: \(question)")
         } catch { self.error = error.localizedDescription }
     }
@@ -134,7 +134,7 @@ struct CoachView: View {
         request = Task {
             defer { request = nil }
             do {
-                guard let key = try CoachCredential.read() else { throw StrideError("Kunci OpenRouter belum tersedia.") }
+                guard let key = try KeychainCredential.coach.read() else { throw StrideError("Kunci OpenRouter belum tersedia.") }
                 let answer = try await CoachService().send(payload, key: key)
                 try Task.checkCancellation()
                 origin = "OpenRouter · \(payload.model)"
@@ -165,7 +165,7 @@ struct CoachSettings: View {
                 if let error { Text(error) }
             }
             .navigationTitle("Kunci dan model").navigationBarTitleDisplayMode(.inline)
-            .task { draftModel = model; existing = (try? CoachCredential.read()) != nil }
+            .task { draftModel = model; existing = (try? KeychainCredential.coach.read()) != nil }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Batal") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) { Button("Simpan") {
@@ -173,7 +173,7 @@ struct CoachSettings: View {
                     guard !name.isEmpty else { error = "Isi ID model."; return }
                     do {
                         let value = key.trimmingCharacters(in: .whitespacesAndNewlines)
-                        if !value.isEmpty { try CoachCredential.set(value) }
+                        if !value.isEmpty { try KeychainCredential.coach.set(value) }
                         model = name; key = ""; dismiss()
                     } catch { self.error = error.localizedDescription }
                 } }
@@ -181,7 +181,7 @@ struct CoachSettings: View {
         }
     }
     private func remove() {
-        do { try CoachCredential.set(nil); existing = false; key = "" }
+        do { try KeychainCredential.coach.set(nil); existing = false; key = "" }
         catch { self.error = error.localizedDescription }
     }
 }

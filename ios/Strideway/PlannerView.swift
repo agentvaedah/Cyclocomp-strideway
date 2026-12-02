@@ -5,6 +5,8 @@ import SwiftUI
 struct PlannerView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var context
+    @Environment(MapboxAccess.self) private var access
+    @AppStorage("map.base") private var base = BaseMap.standard
     @State private var sport: Sport
     @State private var stops: [GeoSample]
     @State private var name: String
@@ -49,19 +51,12 @@ struct PlannerView: View {
         NavigationStack {
             Form {
                 Section {
-                    MapReader { reader in
-                        Map(position: $position) {
-                            if let route {
-                                MapPolyline(coordinates: route.samples.map(\.coordinate)).stroke(Color.signal, lineWidth: 4)
-                            }
-                            ForEach(stops.indices, id: \.self) { i in
-                                Marker("\(i + 1)", coordinate: stops[i].coordinate).tint(Color.signal)
-                            }
+                    Group {
+                        if base.mapboxStyle != nil, access.token != nil {
+                            RouteTileMap(base: base, segments: route?.sections ?? [], stops: stops, onTap: append)
+                        } else {
+                            waypointMap
                         }
-                        .mapControls { MapCompass(); MapScaleView() }
-                        .simultaneousGesture(SpatialTapGesture().onEnded { tap in
-                            if let c = reader.convert(tap.location, from: .local) { append(c) }
-                        })
                     }
                     .frame(height: 220).listRowInsets(EdgeInsets())
                     Text("Ketuk peta atau masukkan koordinat untuk menambah titik sesuai urutan.").font(.footnote)
@@ -133,6 +128,23 @@ struct PlannerView: View {
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Tutup") { dismiss() } } }
             .onChange(of: stops) { invalidate() }.onChange(of: sport) { invalidate() }
             .onDisappear { request?.cancel() }
+        }
+    }
+
+    private var waypointMap: some View {
+        MapReader { reader in
+            Map(position: $position) {
+                if let route {
+                    MapPolyline(coordinates: route.samples.map(\.coordinate)).stroke(Color.signal, lineWidth: 4)
+                }
+                ForEach(stops.indices, id: \.self) { i in
+                    Marker("\(i + 1)", coordinate: stops[i].coordinate).tint(Color.signal)
+                }
+            }
+            .mapControls { MapCompass(); MapScaleView() }
+            .simultaneousGesture(SpatialTapGesture().onEnded { tap in
+                if let c = reader.convert(tap.location, from: .local) { append(c) }
+            })
         }
     }
 

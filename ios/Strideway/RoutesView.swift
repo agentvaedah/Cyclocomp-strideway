@@ -170,7 +170,8 @@ struct RoutesView: View {
         case .layers:
             NavigationStack {
                 Form {
-                    Picker("Peta dasar", selection: $base) { ForEach(BaseMap.allCases,id: \.self) { Text($0.rawValue).tag($0) } }.pickerStyle(.inline)
+                    BaseMapOptions()
+                    NavigationLink("Kelola token Mapbox") { MapSettings() }
                     if base == .standard { Toggle("Tempat menarik", isOn: $poi) }
                     Toggle("Jalur sepeda CyclOSM", isOn: $lanes)
                     Toggle("Heatmap pribadi", isOn: $personal)

@@ -75,7 +75,13 @@ final class TrackPoint {
     }
 }
 
-struct TrackSegment: Identifiable {
+struct TrackSegment: Identifiable, Equatable {
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.id == rhs.id && lhs.coordinates.elementsEqual(rhs.coordinates) {
+            $0.latitude == $1.latitude && $0.longitude == $1.longitude
+        }
+    }
+
     let id: Int
     var coordinates: [CLLocationCoordinate2D]
 }

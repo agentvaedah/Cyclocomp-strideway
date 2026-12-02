@@ -55,7 +55,7 @@ struct AIRouteView: View {
                     TextField("Contoh: dari Monas Jakarta ke Taman Suropati via Bundaran HI", text: $text, axis: .vertical)
                     Button("Tinjau permintaan") {
                         do {
-                            guard try CoachCredential.read() != nil else { keys = true; return }
+                            guard try KeychainCredential.coach.read() != nil else { keys = true; return }
                             consent = .route(text,sport: sport,model: model)
                         } catch { self.error = error.localizedDescription }
                     }.disabled(task != nil || !(4...2000).contains(text.count))
@@ -85,7 +85,7 @@ struct AIRouteView: View {
         task = Task {
             defer { task = nil }
             do {
-                guard let key = try CoachCredential.read() else { throw StrideError("Kunci belum tersedia.") }
+                guard let key = try KeychainCredential.coach.read() else { throw StrideError("Kunci belum tersedia.") }
                 status = "Membaca permintaan"
                 let reply = try await CoachService().send(request,key: key)
                 let intent = try CoachRequest.decode(Intent.self, from: reply)

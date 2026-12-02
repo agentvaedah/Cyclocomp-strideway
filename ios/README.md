@@ -19,7 +19,7 @@ Aplikasi SwiftUI untuk iPhone dengan iOS 17 atau lebih baru. SwiftData menyimpan
 | Home | Tiga metrik mingguan, target, event, beban TRIMP, fitness/fatigue/form 42 hari, sesi hari ini, feed dengan peta | Form memakai estimasi 60% HR reserve bila aktivitas tidak memuat HR |
 | Insight | Carousel Snapshot, Progres, Sepeda, Kalender, Analisis HR dan Streak. Progres 7H/1B/3B/6B/YTD/1T. Tiga tantangan bulanan dengan penghargaan | Analisis HR merangkum detak rata-rata berbobot durasi. Distribusi waktu di setiap zona masih berbeda |
 | Event | Pilihan rute independen, profil elevasi, jarak, total naik, target kecepatan, waktu berhenti, COT dan margin | COT memakai waktu nyata sejak mulai. Elevasi parsial tetap ditandai belum diketahui |
-| Peta | MapLibre dengan OpenFreeMap, OSM, Esri satelit/hybrid, Topo, CyclOSM, POI vektor, heatmap pribadi, kompas, kamera miring, lokasi sekarang. Cuaca Open-Meteo untuk pusat peta, 24 jam dan 7 hari | Belum ada gaya Mapbox bertoken atau overlay analisis medan DEM. Peta dasar memerlukan jaringan/cache |
+| Peta | MapLibre dengan OpenFreeMap, OSM, Esri satelit/hybrid, Topo, CyclOSM, POI vektor, heatmap pribadi, kompas, kamera miring, lokasi sekarang. Cuaca Open-Meteo untuk pusat peta, 24 jam dan 7 hari | Mapbox Streets, Outdoors dan Satelit memakai token publik pribadi. Overlay analisis medan DEM belum tersedia. Peta dasar memerlukan jaringan/cache |
 | Rencana rute | Pencarian tempat, 2–16 waypoint, balik/urutkan/hapus, hingga tiga alternatif BRouter, filter urutan jarak/tanjakan/aspal, gambar mengikuti jalan dan undo. AI Route dengan tinjauan permintaan, pencarian tempat, dan BRouter | Pencarian memakai Apple Maps. Routing butuh internet. Kegagalan pencarian dan routing bisa dicoba lagi. Penyelesaian AI secara live memerlukan kunci |
 | Impor dan rute | GPX/TCX/FIT, batas 12 MiB dan 60.000 titik, segmen terpisah, daftar tersimpan dan profil elevasi. Pilihan simpan sebagai aktivitas untuk dokumen bertimestamp. TCX dengan beberapa aktivitas memberi pilihan per latihan | Riwayat dan garasi memakai aktivitas selesai dari penyimpanan lokal. Rute tanpa waktu tetap dapat disimpan untuk navigasi |
 | Rekam | Peta standby, Ride/Run, Mulai, rute, metrik/peta yang dapat diperbesar, pace lari, kecepatan, jarak, durasi aktif/bergerak, elevasi, COT, interval, sensor, kunci sentuh, jeda dan pemulihan | Layout landscape khusus, kendali tombol volume, substitusi posisi saat GPS hilang serta deteksi jeda otomatis belum tersedia |
@@ -31,6 +31,12 @@ Aplikasi SwiftUI untuk iPhone dengan iOS 17 atau lebih baru. SwiftData menyimpan
 | Garasi | 15 jenis komponen, jarak dari aktivitas sepeda selesai sejak pemasangan, interval, servis dan penggantian | Riwayat servis disimpan lokal |
 | Perangkat | Core Location, CoreBluetooth opsional untuk HR/cadence/daya dan lingkungan, SwiftData, Keychain. Sensor kedaluwarsa ditampilkan kosong | Paket BLE diuji dengan data protokol. Pairing nyata, background saat terkunci, GPS lapangan, baterai dan VoiceOver pada perangkat masih perlu diuji |
 | Distribusi | Build simulator dan kompilasi Release perangkat tanpa signing dapat dibuat di Mac | Pemasangan di iPhone memerlukan development signing. TestFlight dan App Store memerlukan akses Apple dan otorisasi rilis |
+
+### Mapbox di iPhone
+
+Di **You → Pengaturan → Peta**, masukkan token publik Mapbox yang berawalan `pk.`, tekan **Simpan token**, lalu pilih **Mapbox Streets**, **Mapbox Outdoors**, atau **Mapbox Satelit**. Gaya juga dapat diganti dari **Peta → Lapisan peta**. Token disimpan di Keychain perangkat. Pemakaian Static Tiles API mengikuti kuota dan tagihan pemilik akun. [Kelola token Mapbox](https://account.mapbox.com/access-tokens/)
+
+Pilihan Mapbox berlaku untuk eksplorasi, perencana rute, Rekam, dan pratinjau lintasan. Pengaturan Privacy Zone tetap memakai Apple Maps. Menghapus token saat gaya Mapbox dipilih mengembalikan pilihan ke Standar. Untuk memeriksa akses live, gunakan token sendiri, buka setiap gaya, lalu geser atau perbesar peta. Tes otomatis memeriksa format permintaan ketiga gaya, pemisahan kredensial, dan perilaku tanpa token.
 
 ## Menjalankan di Xcode
 

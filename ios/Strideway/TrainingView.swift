@@ -144,7 +144,7 @@ private struct PlanEditor: View {
     }
     private func previewAI() {
         do {
-            guard try CoachCredential.read() != nil else { keys = true; return }
+            guard try KeychainCredential.coach.read() != nil else { keys = true; return }
             _ = try schedule()
             consent = CoachRequest(model: model, content: """
             Rancang siklus periodisasi \(sport.title) untuk target \(name.prefix(160)), tanggal \(date.formatted(date:.numeric,time:.omitted)), level \(level), \(days.count) kali per minggu, fokus \(focus == 0 ? "daya tahan" : "kecepatan"). Kembalikan hanya JSON {"cycle":[2,0,3,0]} dengan 2–12 nomor sesi berurutan: 0 pemulihan, 1 interval, 2 daya tahan, 3 tempo. Aplikasi mengulang siklus pada hari pilihan dan meringankan pekan pemulihan serta menjelang lomba.
@@ -157,7 +157,7 @@ private struct PlanEditor: View {
         generating = Task {
             defer { generating = nil }
             do {
-                guard let key = try CoachCredential.read() else { throw StrideError("Kunci belum tersedia.") }
+                guard let key = try KeychainCredential.coach.read() else { throw StrideError("Kunci belum tersedia.") }
                 let text = try await CoachService().send(payload,key:key)
                 let cycle = try CoachRequest.decode(PlanReply.self,from:text).cycle
                 guard (2...12).contains(cycle.count), cycle.allSatisfy({ (0...3).contains($0) }) else { throw StrideError("Siklus usulan tidak valid.") }
