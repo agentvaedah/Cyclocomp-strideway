@@ -26,20 +26,22 @@ private struct RecorderRoot: View {
     var body: some View {
         Group {
             if let recorder {
-                TabView(selection: $nav.tab) {
-                    HomeView(journal: recorder.journal)
-                        .toolbar(.hidden, for: .tabBar).tag(AppTab.home)
-                    RoutesView(journal: recorder.journal)
-                        .toolbar(.hidden, for: .tabBar).tag(AppTab.routes)
-                    RecordingView(recorder: recorder)
-                        .toolbar(.hidden, for: .tabBar).tag(AppTab.record)
-                    TrainingView(journal: recorder.journal)
-                        .toolbar(.hidden, for: .tabBar).tag(AppTab.training)
-                    ProfileView(journal: recorder.journal)
-                        .toolbar(.hidden, for: .tabBar).tag(AppTab.profile)
-                }
-                .safeAreaInset(edge: .bottom, spacing: 0) {
+                VStack(spacing: 0) {
+                    TabView(selection: $nav.tab) {
+                        HomeView(journal: recorder.journal)
+                            .toolbar(.hidden, for: .tabBar).tag(AppTab.home)
+                        RoutesView(journal: recorder.journal)
+                            .toolbar(.hidden, for: .tabBar).tag(AppTab.routes)
+                        RecordingView(recorder: recorder)
+                            .toolbar(.hidden, for: .tabBar).tag(AppTab.record)
+                        TrainingView(journal: recorder.journal)
+                            .toolbar(.hidden, for: .tabBar).tag(AppTab.training)
+                        ProfileView(journal: recorder.journal)
+                            .toolbar(.hidden, for: .tabBar).tag(AppTab.profile)
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                     StridewayTabBar(selection: $nav.tab, recording: recorder.journal.isRecording)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 .allowsHitTesting(!nav.locked && !splash).accessibilityHidden(nav.locked || splash)
                 .overlay { if splash { LaunchSplash { splash = false } } }

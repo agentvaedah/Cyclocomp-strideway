@@ -17,6 +17,38 @@ struct StandbyView: View {
     @Environment(\.dynamicTypeSize) private var type
 
     var body: some View {
+        VStack(spacing: 0) {
+            map
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .clipped()
+            controls
+        }
+
+        .onChange(of: journal.planRevision, initial: true) { _,_ in
+            if let route = journal.plan.route { focus = MapFocus(points: route.samples.map(\.coordinate)) }
+        }
+        .onChange(of: location.focus?.id) { _,_ in focus = location.focus }
+        .sheet(isPresented: $pick) {
+            NavigationStack {
+                List {
+                    ForEach(routes) { course in
+                        Button(course.name + " · " + RideFormat.km(course.meters)) {
+                            do {
+                                let route = try course.read()
+                                var plan = journal.plan
+                                if plan.sport != route.sport { plan.workout = nil }
+                                plan.sport = route.sport; plan.route = route; plan.budget = course.budget
+                                try journal.configure(plan)
+                            } catch { self.error = error.localizedDescription }
+                            pick = false
+                        }
+                    }
+                    Button("Buka Peta untuk buat atau impor rute") { pick = false; nav.tab = .routes }
+                }.navigationTitle("Pilih rute").toolbar { Button("Tutup") { pick = false } }
+            }.presentationDetents([.medium,.large])
+        }
+    }
+    private var map: some View {
         ZStack(alignment: .topTrailing) {
             ExploreMap(base: base, pitched: false, cycleLanes: lanes, showPOI: poi, geometry: journal.plannedPath,
                        revision: journal.planRevision, focus: focus, onTap: { _ in }, onMove: { _ in }, onError: { error = $0 })
@@ -24,8 +56,17 @@ struct StandbyView: View {
                 Image(systemName: "location").frame(width: 48,height: 48).background(Color.panel, in: Circle())
             }.padding(12).accessibilityLabel("Lokasi sekarang")
         }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            VStack(spacing: 8) {
+    }
+
+    @ViewBuilder private var controls: some View {
+        ViewThatFits(in: .vertical) {
+            panel.fixedSize(horizontal: false, vertical: true)
+            ScrollView { panel }
+        }
+    }
+
+    private var panel: some View {
+        VStack(spacing: 8) {
                 if let workout = journal.plan.workout {
                     attached(workout.title, symbol: "timer") { var plan = journal.plan; plan.workout = nil; try? journal.configure(plan) }
                 }
@@ -60,30 +101,7 @@ struct StandbyView: View {
                 if recorder.storageFailed { Button("Coba simpan lagi", action: recorder.retrySave) }
             }.padding(14).background(Color.panel)
         }
-        .onChange(of: journal.planRevision, initial: true) { _,_ in
-            if let route = journal.plan.route { focus = MapFocus(points: route.samples.map(\.coordinate)) }
-        }
-        .onChange(of: location.focus?.id) { _,_ in focus = location.focus }
-        .sheet(isPresented: $pick) {
-            NavigationStack {
-                List {
-                    ForEach(routes) { course in
-                        Button(course.name + " · " + RideFormat.km(course.meters)) {
-                            do {
-                                let route = try course.read()
-                                var plan = journal.plan
-                                if plan.sport != route.sport { plan.workout = nil }
-                                plan.sport = route.sport; plan.route = route; plan.budget = course.budget
-                                try journal.configure(plan)
-                            } catch { self.error = error.localizedDescription }
-                            pick = false
-                        }
-                    }
-                    Button("Buka Peta untuk buat atau impor rute") { pick = false; nav.tab = .routes }
-                }.navigationTitle("Pilih rute").toolbar { Button("Tutup") { pick = false } }
-            }.presentationDetents([.medium,.large])
-        }
-    }
+
     private func attached(_ title: String, symbol: String, clear: @escaping () -> Void) -> some View {
         HStack {
             Label(title, systemImage: symbol).font(BrandFont.heading)
