@@ -19,7 +19,8 @@ extension RideJournal {
         for (a,b) in zip(timed, timed.dropFirst()) where a.segment == b.segment {
             guard let first = a.time, let last = b.time else { continue }
             let dt = last.timeIntervalSince(first)
-            guard dt > 0 else { throw StrideError("Waktu titik dalam segmen harus berurutan.") }
+            guard dt >= 0 else { throw StrideError("Waktu titik dalam segmen harus berurutan.") }
+            guard dt > 0 else { continue }
             ride.elapsed += dt
             guard dt <= 30 else { continue }
             let speed = a.meters(to: b) / dt

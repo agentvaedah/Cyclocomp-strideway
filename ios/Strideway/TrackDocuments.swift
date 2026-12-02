@@ -59,6 +59,7 @@ enum TrackDocuments {
         var xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?><gpx version=\"1.1\" creator=\"Strideway\" xmlns=\"http://www.topografix.com/GPX/1/1\"><trk><name>\(title)</name>"
         if let sport { xml += "<type>\(sport == .run ? "running" : "cycling")</type>" }
         let iso = ISO8601DateFormatter()
+        iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
         var segment: Int?
         for p in samples {
             if segment != p.segment {
