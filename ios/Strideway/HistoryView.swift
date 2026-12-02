@@ -89,7 +89,7 @@ struct RideDetail: View {
                 Button("Ganti judul") { title = ride.displayName; rename = true }
                 Button("Simpan sebagai rute") { saveRoute() }.disabled(samples.count < 2)
                 Button("Ekspor GPX") {
-                    document = GPXDocument(TrackDocuments.gpx(name: ride.displayName, samples: samples))
+                    document = GPXDocument(TrackDocuments.gpx(name: ride.displayName, samples: samples, sport: ride.sport))
                     exporting = true
                 }.disabled(samples.isEmpty)
                 Button("Hapus aktivitas", role: .destructive) { deleting = true }

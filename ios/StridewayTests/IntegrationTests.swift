@@ -73,8 +73,9 @@ private final class StubTransport: URLProtocol {
     func testImportExportPreservesGapsAndRejectsOversizeOrInvalidCoordinates() throws {
         let points = [a, b, GeoSample(latitude: 2, longitude: 100, segment: 1),
                       GeoSample(latitude: 2, longitude: 100.001, segment: 1)]
-        let gpx = TrackDocuments.gpx(name: "Senin & Selasa", samples: points)
-        let route = try TrackDocuments.decode(gpx, extension: "GPX", fallback: "uji", sport: .run)
+        let gpx = TrackDocuments.gpx(name: "Senin & Selasa", samples: points, sport: .run)
+        let route = try TrackDocuments.decode(gpx, extension: "GPX", fallback: "uji", sport: .ride)
+        XCTAssertEqual(route.sport, .run)
         XCTAssertEqual(route.name, "Senin & Selasa")
         XCTAssertEqual(route.sections.map(\.coordinates.count), [2, 2])
         let stats = RouteStats(route.samples)

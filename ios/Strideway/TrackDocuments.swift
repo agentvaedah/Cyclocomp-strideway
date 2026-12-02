@@ -32,6 +32,7 @@ enum TrackDocuments {
             try file.parse(data)
             points = file.points
             name = file.title
+            activity = file.sport ?? sport
         case "fit", "tcx":
             let file = try SportTrackFile.decode(data, fileExtension: ext)
             guard file.points.count <= maxPoints else { throw StrideError("Batas lintasan 60.000 titik.") }
@@ -50,10 +51,11 @@ enum TrackDocuments {
                           sport: activity, samples: points, stops: [], source: ext.uppercased())
     }
 
-    static func gpx(name: String, samples: [GeoSample]) -> Data {
+    static func gpx(name: String, samples: [GeoSample], sport: Sport? = nil) -> Data {
         let title = name.replacingOccurrences(of: "&", with: "&amp;")
             .replacingOccurrences(of: "<", with: "&lt;").replacingOccurrences(of: ">", with: "&gt;")
         var xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?><gpx version=\"1.1\" creator=\"Strideway\" xmlns=\"http://www.topografix.com/GPX/1/1\"><trk><name>\(title)</name>"
+        if let sport { xml += "<type>\(sport == .run ? "running" : "cycling")</type>" }
         let iso = ISO8601DateFormatter()
         var segment: Int?
         for p in samples {
@@ -75,6 +77,7 @@ enum TrackDocuments {
 private final class GPXReader: NSObject, XMLParserDelegate {
     var points: [GeoSample] = []
     var title: String?
+    var sport: Sport?
     private var stack: [String] = []
     private var text = ""
     private var current: GeoSample?
@@ -129,6 +132,12 @@ private final class GPXReader: NSObject, XMLParserDelegate {
         switch element.lowercased() {
         case "name" where title == nil && ["trk", "rte", "metadata"].contains(stack.last ?? ""):
             title = String(value.prefix(160))
+        case "type" where sport == nil && ["trk", "rte"].contains(stack.last ?? ""):
+            switch value.lowercased() {
+            case "cycling", "biking", "bicycling", "ride": sport = .ride
+            case "running", "run": sport = .run
+            default: break
+            }
         case "ele":
             if let h = Double(value), h.isFinite { current?.altitude = h }
         case "time": current?.time = iso.date(from: value) ?? fractional.date(from: value)
