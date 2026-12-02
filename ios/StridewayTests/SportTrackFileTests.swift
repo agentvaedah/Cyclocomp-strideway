@@ -85,6 +85,16 @@ final class SportTrackFileTests: XCTestCase {
         XCTAssertEqual(q.timestamp?.timeIntervalSince1970, 631_065_634)
     }
 
+    func testCompressedHeaderReplacesDefinedTimestamp() throws {
+        let definition: [UInt8] = [0x40, 0, 0, 20, 0, 3, 253, 4, 0x86, 0, 4, 0x85, 1, 4, 0x85]
+        let first: [UInt8] = [0, 31, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+        let next: [UInt8] = [0x82, 0, 0, 0, 0, 0, 0, 0, 0x40]
+        let file = try SportTrackFile.decode(fit(definition + first + next), fileExtension: "fit")
+        XCTAssertEqual(file.points.count, 2)
+        XCTAssertEqual(file.points.last?.longitude, 90)
+        XCTAssertEqual(file.points.last?.timestamp?.timeIntervalSince1970, 631_065_634)
+    }
+
     func testFITRejectsCorruptionTruncationAndUnknownDefinition() {
         var changed = fit(fitBody)
         changed[changed.endIndex - 4] ^= 0x08

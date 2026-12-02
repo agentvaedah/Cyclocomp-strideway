@@ -97,7 +97,7 @@ enum FITReader {
             }
             guard let definition = definitions[local] else { throw Issue.invalid }
             var fields: [Int: Int] = [:]
-            for field in definition.fields {
+            for field in definition.fields where !compressed || field.id != 253 {
                 fields[field.id] = try cursor.scalar(field, bigEndian: definition.bigEndian)
             }
             try cursor.skip(definition.developerBytes)
