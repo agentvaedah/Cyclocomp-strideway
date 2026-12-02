@@ -178,12 +178,12 @@ final class RideJournal {
                 ride.awayFromRoute = match.away
                 if match.away <= 75 { ride.alongRoute = match.along }
             }
-            ride.maxSpeed = max(ride.maxSpeed ?? 0, filter.speed(at: now))
             ride.pointCount += 1
             ride.meters += step.meters
             ride.moving += step.moving
             path.appendPoint(fix.coordinate, startsSegment: step.startsSegment)
         }
+        if let peak = filter.peakSpeed { ride.maxSpeed = max(ride.maxSpeed ?? 0, peak) }
         try checkpoint(at: clock)
     }
 

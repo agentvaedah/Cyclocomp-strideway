@@ -11,7 +11,10 @@ struct TrackStep {
 struct TrackFilter {
     private var anchor: CLLocation?
     private var lastFix: CLLocation?
-    private var metersPerSecond = 0.0
+    private(set) var peakSpeed: Double?
+    private var metersPerSecond = 0.0 {
+        didSet { peakSpeed = max(peakSpeed ?? 0, metersPerSecond) }
+    }
 
     func speed(at date: Date) -> Double {
         guard let lastFix, date.timeIntervalSince(lastFix.timestamp) <= 10 else { return 0 }

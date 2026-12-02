@@ -27,6 +27,16 @@ final class RideJournalTests: XCTestCase {
                            clock: clock.advanced(by: .seconds(seconds)))
     }
 
+    func testBatchPeakIsIndependentOfDisplayExpiryAndGeometryThreshold() throws {
+        let journal = try store()
+        try journal.begin(at: origin, clock: clock)
+        let fixes = [fix(1, 106, speed: 3), fix(2, 106.00001, speed: 8), fix(5, 106.0001, speed: 4)]
+        try journal.append(fixes, receivedAt: origin.addingTimeInterval(22), clock: clock.advanced(by: .seconds(22)))
+        XCTAssertEqual(journal.ride?.pointCount, 2)
+        XCTAssertEqual(journal.ride?.maxSpeed, 8)
+        XCTAssertEqual(journal.speed(at: origin.addingTimeInterval(22)), 0)
+    }
+
     func testPauseResumeSeparatesSegmentsAndTimes() throws {
         let journal = try store()
         try journal.begin(at: origin, clock: clock)
