@@ -21,6 +21,12 @@ final class Ride: Identifiable {
     var altitudeAnchor: Double?
     var ascentMeters: Double?
     var maxSpeed: Double?
+    var heartRateTotal: Int?
+    var heartRateSamples: Int?
+    var averageHR: Double? {
+        guard let total = heartRateTotal, let n = heartRateSamples, n > 0 else { return nil }
+        return Double(total) / Double(n)
+    }
     var sport: Sport { sportRaw.flatMap(Sport.init(rawValue:)) ?? .ride }
     var averageSpeedKMH: Double { moving > 0 ? meters / moving * 3.6 : 0 }
     var displayName: String { title ?? (sport == .ride ? "Perjalanan sepeda" : "Aktivitas lari") }
@@ -38,8 +44,24 @@ final class TrackPoint {
     var startsSegment: Bool
     var latitude: Double
     var longitude: Double
-    var timestamp: Date
+    var timestamp: Date?
+    var heartRate: Int?
+    var cadence: Int?
+    var power: Int?
     var altitude: Double?
+
+    init(ride: Ride, sample: GeoSample, startsSegment: Bool) {
+        rideID = ride.id
+        sequence = ride.pointCount
+        self.startsSegment = startsSegment
+        latitude = sample.latitude
+        longitude = sample.longitude
+        timestamp = sample.time
+        altitude = sample.altitude
+        heartRate = sample.hr
+        cadence = sample.cadence
+        power = sample.power
+    }
 
     init(ride: Ride, step: TrackStep) {
         rideID = ride.id
@@ -48,7 +70,7 @@ final class TrackPoint {
         latitude = step.location.coordinate.latitude
         longitude = step.location.coordinate.longitude
         timestamp = step.location.timestamp
-        altitude = step.location.verticalAccuracy >= 0 && step.location.verticalAccuracy <= 30
+        altitude = step.location.verticalAccuracy >= 0 && step.location.verticalAccuracy <= 25
             ? step.location.altitude : nil
     }
 }
@@ -81,6 +103,7 @@ final class RideJournal {
     private(set) var matcher: RouteMatcher?
     private(set) var plannedPath: [TrackSegment] = []
     private var filter = TrackFilter()
+    private var heightCounter = ElevationGain()
     private var wallStart: Date?
     private var clockStart: ContinuousClock.Instant?
     private var elapsedAtStart = 0.0
@@ -114,7 +137,7 @@ final class RideJournal {
         return try context.fetch(query).map { p in
             if p.startsSegment { section += 1 }
             return GeoSample(latitude: p.latitude, longitude: p.longitude, altitude: p.altitude,
-                             time: p.timestamp, segment: section)
+                             time: p.timestamp, hr: p.heartRate, cadence: p.cadence, power: p.power, segment: section)
         }
     }
 
@@ -165,15 +188,11 @@ final class RideJournal {
             let point = TrackPoint(ride: ride, step: step)
             context.insert(point)
             ride.lastAltitude = point.altitude
-            if step.startsSegment || point.altitude == nil { ride.altitudeAnchor = nil }
+            if step.startsSegment { heightCounter.resetWindow() }
             if let h = point.altitude {
-                if let anchor = ride.altitudeAnchor, abs(h - anchor) >= 3 {
-                    ride.ascentMeters = (ride.ascentMeters ?? 0) + max(0, h - anchor)
-                    ride.altitudeAnchor = h
-                } else if ride.altitudeAnchor == nil {
-                    ride.altitudeAnchor = h
-                    if ride.ascentMeters == nil { ride.ascentMeters = 0 }
-                }
+                let before = heightCounter.gain
+                heightCounter.add(distance: ride.meters + step.meters, height: h)
+                ride.ascentMeters = (ride.ascentMeters ?? 0) + (heightCounter.gain - before)
             }
             if let match = matcher?.match(fix.coordinate, near: ride.alongRoute, traveled: step.meters) {
                 ride.awayFromRoute = match.away

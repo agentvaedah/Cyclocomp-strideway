@@ -19,8 +19,11 @@ struct GeoSample: Codable, Equatable {
     var segment = 0
     var coordinate: CLLocationCoordinate2D { .init(latitude: latitude, longitude: longitude) }
     func meters(to other: GeoSample) -> Double {
-        CLLocation(latitude: latitude, longitude: longitude)
-            .distance(from: CLLocation(latitude: other.latitude, longitude: other.longitude))
+        let radians = Double.pi / 180
+        let a = latitude * radians, b = other.latitude * radians
+        let dLat = sin((b - a) / 2)
+        let dLon = sin((other.longitude - longitude) * radians / 2)
+        return 2 * 6_371_008.8 * asin(sqrt(min(1, max(0, dLat*dLat + cos(a)*cos(b)*dLon*dLon))))
     }
 }
 
@@ -68,10 +71,10 @@ struct RouteStats {
     let cumulative: [Double]
 
     init(_ points: [GeoSample]) {
-        var distance = 0.0, gain = 0.0, seconds = 0.0
+        var distance = 0.0, seconds = 0.0
+        var counter = ElevationGain()
         var distances: [Double] = []
         var profile: [ProfileSample] = []
-        var anchor: Double?
         var hasHeightPair = false, hasTimePair = false, completeHeights = true
         var section = 0
         for (i, p) in points.enumerated() {
@@ -84,20 +87,15 @@ struct RouteStats {
                     hasTimePair = true
                 }
                 if last.altitude != nil && p.altitude != nil { hasHeightPair = true }
-            } else { anchor = nil; section += 1 }
+            } else { counter.resetWindow(); section += 1 }
             distances.append(distance)
             if let height = p.altitude {
-                if let base = anchor {
-                    if abs(height - base) >= 3 {
-                        gain += max(0, height - base)
-                        anchor = height
-                    }
-                } else { anchor = height }
+                counter.add(distance: distance, height: height)
                 profile.append(.init(id: i, kilometers: distance / 1000, height: height, section: section))
-            } else { completeHeights = false; anchor = nil; section += 1 }
+            } else { completeHeights = false; section += 1 }
         }
         meters = distance
-        ascent = completeHeights && hasHeightPair ? gain : nil
+        ascent = completeHeights && hasHeightPair ? counter.gain : nil
         elevation = profile
         trackedSeconds = hasTimePair ? seconds : nil
         cumulative = distances

@@ -17,7 +17,6 @@ struct HomeView: View {
     @Environment(AppNav.self) private var nav
     @AppStorage("home.eventID") private var eventID = ""
     @AppStorage("athlete.name") private var athlete = ""
-    @AppStorage("athlete.weeklyKM") private var goal = 75
     @State private var budgetSheet: SavedCourse?
     @State private var error: String?
 
@@ -28,52 +27,163 @@ struct HomeView: View {
         guard let interval = calendar.dateInterval(of: .weekOfYear, for: .now) else { return [] }
         return rides.filter { interval.contains($0.started) }
     }
+    @Query(sort: \TrainingPlan.created, order: .reverse) private var plans: [TrainingPlan]
+    @State private var selectingEvent = false
+    @State private var eventStats: RouteStats?
+    @AppStorage("athlete.restHR") private var restHR = 60
+    @AppStorage("athlete.maxHR") private var maxHR = 190
+    @AppStorage("athlete.female") private var female = false
+
     var body: some View {
         NavigationStack {
-            List {
-                Section {
-                    VStack(alignment: .leading, spacing: 12) {
-                        Image("Brand").resizable().scaledToFit().frame(width: 130).accessibilityLabel("Strideway")
-                        Text(athlete.isEmpty ? "Minggu ini" : "Minggu ini, \(athlete)").font(.headline)
-                        let distance = week.reduce(0) { $0 + $1.meters }
-                        Text(RideFormat.km(distance)).font(.system(.largeTitle, design: .rounded).bold()).monospacedDigit()
-                        ProgressView(value: min(1, distance / Double(max(goal, 1) * 1000))).tint(Color.signal)
-                            .accessibilityLabel("Progres target mingguan")
-                        Text("\(week.count) aktivitas · \(RideFormat.duration(week.reduce(0) { $0 + $1.elapsed })) · target \(goal) km")
-                            .font(.subheadline).foregroundStyle(.secondary)
-                    }.padding(.vertical, 5)
-                }.listRowBackground(Color.panel)
-                Section("Event berikutnya") {
-                    if courses.isEmpty {
-                        Button("Tambahkan rute event di Peta") { nav.tab = .routes }
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 10) {
+                    HStack {
+                        VStack(alignment: .leading) {
+                            Text("Today").font(BrandFont.title)
+                            Text(Date.now, format: .dateTime.weekday(.wide).day().month(.wide))
+                                .font(BrandFont.body).foregroundStyle(Color.muted)
+                        }
+                        Spacer()
+                        Button { nav.tab = .profile } label: {
+                            Text(String((athlete.isEmpty ? "Strideway" : athlete).prefix(1)).uppercased())
+                                .font(BrandFont.heading).frame(width: 44, height: 44)
+                                .background(Color.signal.opacity(0.15), in: Circle())
+                        }.accessibilityLabel("Buka profil")
+                    }
+                    HStack {
+                        BrandMetric(label: "MINGGU INI", value: RideFormat.number(week.reduce(0) { $0 + $1.meters } / 1000, digits: 0), unit: "km")
+                        let gain = week.compactMap(\.ascentMeters)
+                        BrandMetric(label: "NAIK", value: gain.count == week.count ? RideFormat.number(gain.reduce(0,+), digits: 0) : "—", unit: "m")
+                        BrandMetric(label: "AKTIVITAS", value: String(week.count))
+                    }.strideCard()
+                    eventCard
+                    trainingCard
+                    InsightCarousel(rides: rides)
+                    MonthlyChallenges(rides: rides)
+                    Text("Aktivitas").font(BrandFont.heading)
+                    if rides.isEmpty {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("Belum ada aktivitas").font(BrandFont.heading)
+                            Text("Rekam ride atau run pertamamu, atau impor file .gpx, .tcx, .fit dari event Audax lewat tab Peta.")
+                            HStack {
+                                Button("Mulai rekam") { nav.tab = .record }.buttonStyle(.borderedProminent)
+                                Button("Impor file") { nav.tab = .routes }.buttonStyle(.bordered)
+                            }
+                        }.strideCard()
                     } else {
-                        Picker("Pilih rute event", selection: Binding(get: { event?.id.uuidString ?? "" }, set: { eventID = $0 })) {
-                            Text("Belum dipilih").tag("")
-                            ForEach(courses) { Text($0.name).tag($0.id.uuidString) }
+                        ForEach(rides) { ride in
+                            NavigationLink { RideDetail(ride: ride, journal: journal) } label: {
+                                ActivityFeedCard(ride: ride, journal: journal)
+                            }.buttonStyle(.plain)
                         }
                     }
-                    if let event {
-                        LabeledContent("Jarak", value: RideFormat.km(event.meters))
-                        LabeledContent("Total naik", value: RideFormat.ascent(event.ascent))
-                        BudgetSummary(budget: event.budget, meters: event.meters)
-                        Button("Atur target dan COT") { budgetSheet = event }
-                        Button { prepare(event) } label: { Label("Rekam event ini", systemImage: "record.circle") }
-                    }
-                    if let error { Text(error) }
-                }
-                Section("Aktivitas terbaru") {
-                    if rides.isEmpty {
-                        Button { nav.tab = .record } label: { Label("Rekam aktivitas pertama", systemImage: "play.fill") }
-                    }
-                    ForEach(rides.prefix(4)) { ride in
-                        NavigationLink { RideDetail(ride: ride, journal: journal) } label: { RideRow(ride: ride) }
-                    }
-                }
-                Section { Button { nav.coach = true } label: { Label("Buka AI Coach", systemImage: "message") } }
-            }
-            .navigationTitle("Beranda")
+                }.padding(.horizontal, 16).padding(.vertical, 12)
+            }.background(Color.ink)
+            .toolbar(.hidden, for: .navigationBar)
             .sheet(item: $budgetSheet) { BudgetEditor(course: $0) }
+            .sheet(isPresented: $selectingEvent) {
+                NavigationStack {
+                    List {
+                        ForEach(courses) { course in
+                            Button { eventID = course.id.uuidString; selectingEvent = false } label: {
+                                VStack(alignment: .leading) {
+                                    Text(course.name)
+                                    Text(RideFormat.km(course.meters)).foregroundStyle(.secondary)
+                                }
+                            }
+                        }
+                        if event != nil { Button("Lepas pilihan") { eventID = ""; selectingEvent = false } }
+                    }.navigationTitle("Pilih rute event")
+                        .toolbar { Button("Tutup") { selectingEvent = false } }
+                }.presentationDetents([.medium,.large])
+            }
         }
+    }
+
+    private var eventCard: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Event berikutnya").font(.custom("Outfit-SemiBold", size: 14)).foregroundStyle(Color.signal)
+            if let event {
+                Text(event.name).font(BrandFont.heading)
+                Text(RideFormat.km(event.meters) + " · naik " + RideFormat.ascent(event.ascent)).font(BrandFont.label)
+                if let eventStats, eventStats.elevation.count >= 2 { ElevationChart(stats: eventStats) }
+                Divider()
+                BudgetSummary(budget: event.budget, meters: event.meters)
+                ViewThatFits(in: .horizontal) {
+                    HStack { eventActions(event) }
+                    VStack(alignment: .leading) { eventActions(event) }
+                }
+                Button("Rekam event ini") { prepare(event) }
+            } else {
+                Text(courses.isEmpty ? "Belum ada rute tersimpan" : "Pilih rute eventmu").font(BrandFont.heading)
+                Text(courses.isEmpty ? "Buat atau impor rute di Peta, lalu pilih di sini." : "Lihat profil elevasi dan cek apakah rencana finis masih masuk COT.")
+                    .foregroundStyle(Color.muted)
+                Button(courses.isEmpty ? "Buka Peta" : "Pilih rute") {
+                    if courses.isEmpty { nav.tab = .routes } else { selectingEvent = true }
+                }.buttonStyle(.bordered)
+            }
+            if let error { Text(error).foregroundStyle(.red) }
+        }.strideCard()
+        .task(id: event?.geometry) {
+            eventStats = nil
+            guard let data = event?.geometry else { return }
+            let result = await Task.detached {
+                (try? JSONDecoder().decode(RouteShape.self, from: data)).map { RouteStats($0.samples) }
+            }.value
+            if !Task.isCancelled { eventStats = result }
+        }
+    }
+
+    @ViewBuilder private func eventActions(_ event: SavedCourse) -> some View {
+        Button("Atur target dan COT") { budgetSheet = event }.buttonStyle(.bordered)
+        Button("Ganti rute") { selectingEvent = true }
+    }
+
+    private var trainingCard: some View {
+        let fit = ActivityInsights.fitness(rides, rest: restHR, maxHR: maxHR, female: female)
+        let today = Date.now
+        let c = ActivityInsights.calendar
+        let monday = c.dateInterval(of: .weekOfYear, for: today)!.start
+        let days = (0..<7).map { c.date(byAdding: .day, value: $0, to: monday)! }
+        let daily = days.map { d in fit.first { $0.day == d }?.load ?? 0 }
+        let session = (try? plans.first?.sessions())?.first { c.isDate($0.date, inSameDayAs: today) }
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text("BEBAN LATIHAN MINGGU INI").font(BrandFont.label).foregroundStyle(Color.muted)
+                Spacer()
+                Text(RideFormat.number(daily.reduce(0,+), digits: 0)).font(BrandFont.figure)
+                Text("TRIMP").font(BrandFont.label).foregroundStyle(Color.signal)
+            }
+            Text("Estimasi saat data HR tidak tersedia").font(BrandFont.label).foregroundStyle(Color.muted)
+            HStack {
+                ForEach(days.indices, id: \.self) { i in
+                    VStack {
+                        ZStack(alignment: .bottom) {
+                            Capsule().fill(Color.surfaceHigh).frame(height: 72)
+                            Capsule().fill(Color.signal).frame(height: daily[i] > 0 ? max(6, 72 * daily[i] / max(1,daily.max() ?? 1)) : 3)
+                        }.frame(width: 20)
+                        Text(["Sen","Sel","Rab","Kam","Jum","Sab","Min"][i]).font(BrandFont.label)
+                    }.frame(maxWidth: .infinity).accessibilityLabel("\(days[i].formatted(date: .abbreviated, time: .omitted)), \(Int(daily[i])) TRIMP")
+                }
+            }
+            Divider()
+            if let session {
+                Text("LATIHAN HARI INI").font(BrandFont.label).foregroundStyle(Color.signal)
+                Text(session.workout.title).font(BrandFont.heading)
+                if rides.contains(where: { $0.workoutID == session.id }) { Text("Sudah dikayuh hari ini") }
+                else {
+                    Button("Kayuh sesi ini") {
+                        var plan = journal.plan
+                        if plan.sport != session.workout.sport { plan.route = nil; plan.budget = nil }
+                        plan.sport = session.workout.sport
+                        plan.workout = session.workout
+                        do { try journal.configure(plan); nav.tab = .record } catch { self.error = error.localizedDescription }
+                    }
+                }
+            } else { Text("Belum ada sesi terjadwal hari ini.").foregroundStyle(Color.muted) }
+            Button("Buka Latihan") { nav.tab = .training }
+        }.strideCard()
     }
     private func prepare(_ event: SavedCourse) {
         do {
@@ -87,5 +197,20 @@ struct HomeView: View {
             error = nil
             nav.tab = .record
         } catch { self.error = error.localizedDescription }
+    }
+}
+
+private struct ActivityFeedCard: View {
+    let ride: Ride
+    let journal: RideJournal
+    @State private var path: [TrackSegment] = []
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            RideRow(ride: ride)
+            if !path.isEmpty {
+                TrackMap(segments: path, follow: false, emptyMessage: "").frame(height: 190)
+                    .allowsHitTesting(false).accessibilityHidden(true)
+            }
+        }.strideCard().task(id: ride.id) { path = (try? journal.path(for: ride)) ?? [] }
     }
 }

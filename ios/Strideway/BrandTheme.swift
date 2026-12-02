@@ -92,3 +92,26 @@ struct StridewayTabBar: View {
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
+
+extension View {
+    func strideCard() -> some View {
+        frame(maxWidth: .infinity, alignment: .leading)
+            .padding(16)
+            .background(Color.panel, in: RoundedRectangle(cornerRadius: 18))
+            .overlay { RoundedRectangle(cornerRadius: 18).strokeBorder(Color.outline.opacity(0.7), lineWidth: 1) }
+    }
+}
+
+struct BrandMetric: View {
+    let label: String
+    let value: String
+    var unit = ""
+    var body: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(label.uppercased()).font(BrandFont.label).foregroundStyle(Color.muted)
+            (Text(value).font(BrandFont.figure) + Text(unit.isEmpty ? "" : " " + unit).font(BrandFont.label))
+                .foregroundStyle(Color.brandText)
+        }.frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityElement(children: .combine)
+    }
+}
