@@ -163,10 +163,12 @@ private struct PlanEditor: View {
                 guard (2...12).contains(cycle.count), cycle.allSatisfy({ (0...3).contains($0) }) else { throw StrideError("Siklus usulan tidak valid.") }
                 try Task.checkCancellation()
                 let calendar = Calendar.current
+                let first = calendar.startOfDay(for: .now), last = calendar.startOfDay(for: date)
+                let days = calendar.dateComponents([.day],from:first,to:last).day ?? 0
                 proposed = try schedule().enumerated().map { i,day in
-                    let week = max(0,calendar.dateComponents([.day],from:.now,to:day.date).day ?? 0)/7
-                    let left = calendar.dateComponents([.day],from:day.date,to:date).day ?? 0
-                    let kind = week % 4 == 3 || left < 5 ? 0 : cycle[i % cycle.count]
+                    let week = max(0,calendar.dateComponents([.day],from:first,to:day.date).day ?? 0)/7
+                    let left = calendar.dateComponents([.day],from:day.date,to:last).day ?? 0
+                    let kind = week % 4 == 3 || (days >= 14 && left < 5) ? 0 : cycle[i % cycle.count]
                     return ScheduledWorkout(date:day.date,workout:Workout.build(kind:kind,sport:sport,level:level,progression:week%4))
                 }
             } catch { if !Task.isCancelled { self.error = error.localizedDescription } }
