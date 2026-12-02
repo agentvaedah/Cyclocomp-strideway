@@ -18,6 +18,7 @@ struct ElevationChart: View {
                              series: .value("Segmen", String(sample.section)))
                         .foregroundStyle(Color.signal)
                 }
+                .chartXScale(domain: 0...max(stats.meters / 1000, 0.001))
                 .chartXAxis(compact ? .hidden : .automatic)
                 .chartYAxis(compact ? .hidden : .automatic)
                 .chartXAxisLabel(alignment: .center, spacing: compact ? 0 : nil) { if !compact { Text("Jarak (km)") } }
