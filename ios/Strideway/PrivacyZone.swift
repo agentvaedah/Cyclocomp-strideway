@@ -8,15 +8,31 @@ struct PrivacyZone: Codable {
 
     func trim(_ samples: [GeoSample]) -> [GeoSample] {
         let center = GeoSample(latitude: latitude, longitude: longitude)
-        var previous: Int?, section = 0
+        var previous: GeoSample?, section = 0
         return samples.compactMap { sample in
             guard center.meters(to: sample) > radius else { previous = nil; return nil }
-            if previous != sample.segment { section += 1 }
-            previous = sample.segment
+            if let last = previous, last.segment == sample.segment {
+                if crosses(from: last, to: sample) { section += 1 }
+            } else { section += 1 }
+            previous = sample
             var copy = sample; copy.segment = section
             return copy
         }
     }
+
+    private func crosses(from a: GeoSample, to b: GeoSample) -> Bool {
+        let start = MKMapPoint(a.coordinate), end = MKMapPoint(b.coordinate)
+        let center = MKMapPoint(CLLocationCoordinate2D(latitude: latitude, longitude: longitude))
+        let width = MKMapRect.world.size.width
+        func wrapped(_ delta: Double) -> Double { delta - (delta / width).rounded() * width }
+        let dx = wrapped(end.x - start.x), dy = end.y - start.y
+        let cx = wrapped(center.x - start.x), cy = center.y - start.y
+        let lengthSquared = dx * dx + dy * dy
+        guard lengthSquared > 0 else { return false }
+        let t = min(1, max(0, (cx * dx + cy * dy) / lengthSquared))
+        return hypot(cx - t * dx, cy - t * dy) * MKMetersPerMapPointAtLatitude(latitude) <= radius
+    }
+
     static func decode(_ data: Data) -> Self? { try? JSONDecoder().decode(Self.self,from:data) }
 }
 

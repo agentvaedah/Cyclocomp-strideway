@@ -22,6 +22,12 @@ import XCTest
         XCTAssertEqual(shape.activities?.first?.name,"Senin & Selasa")
     }
 
+    func testZoneSplitsACrossingWithBothSamplesOutside() {
+        let zone = PrivacyZone(latitude: 0, longitude: 179.999, radius: 200)
+        let path = [179.990, -179.990, -179.980].map { GeoSample(latitude: 0, longitude: $0) }
+        XCTAssertEqual(zone.trim(path).map(\.segment), [1, 2, 2])
+    }
+
     func testMixedTCXRetainsWorkoutBoundaries() throws {
         func part(_ sport: String) -> String {
             "<Activity Sport=\"\(sport)\"><Lap><Track><Trackpoint><Position><LatitudeDegrees>1</LatitudeDegrees><LongitudeDegrees>2</LongitudeDegrees></Position></Trackpoint></Track></Lap></Activity>"
