@@ -3,6 +3,7 @@ package id.web.agentvaedah.strideway.core.route
 import id.web.agentvaedah.strideway.core.geo.Geo
 import id.web.agentvaedah.strideway.core.model.TrackPoint
 
+@kotlinx.serialization.Serializable
 data class ElevationSample(val distanceM: Double, val altitudeM: Double?)
 
 /** Sorted by distance along the path; missing heights remain gaps rather than sea level. */

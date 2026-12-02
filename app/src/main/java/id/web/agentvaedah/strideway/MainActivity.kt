@@ -34,6 +34,10 @@ import id.web.agentvaedah.strideway.service.RecordingController
 import id.web.agentvaedah.strideway.service.RecordingState
 import id.web.agentvaedah.strideway.ui.components.LocalMapboxToken
 import id.web.agentvaedah.strideway.ui.navigation.StridewayNavHost
+import id.web.agentvaedah.strideway.ui.navigation.Routes
+import id.web.agentvaedah.strideway.ui.record.InterruptedRideDialog
+import id.web.agentvaedah.strideway.ui.record.RecordingTouchGuard
+import androidx.navigation.compose.currentBackStackEntryAsState
 import id.web.agentvaedah.strideway.ui.splash.StridewaySplash
 import id.web.agentvaedah.strideway.ui.theme.StridewayTheme
 import id.web.agentvaedah.strideway.ui.theme.isDarkTheme
@@ -72,14 +76,36 @@ class MainActivity : ComponentActivity() {
             StridewayTheme(themeMode) {
                 CompositionLocalProvider(LocalMapboxToken provides mapboxToken) {
                     val state by recording.state.collectAsStateWithLifecycle()
+                    val nav = rememberNavController()
+                    val resumedId = (state as? RecordingState.Active)?.takeIf { it.resumed }?.activityId
+                    LaunchedEffect(resumedId) {
+                        if (resumedId != null && nav.currentDestination?.route != Routes.RECORD)
+                            nav.navigate(Routes.RECORD) { launchSingleTop = true }
+                    }
+                    val finishedId = (state as? RecordingState.Finished)?.activityId
+                    LaunchedEffect(finishedId) {
+                        if (finishedId != null) {
+                            nav.navigate(Routes.activity(finishedId)) { launchSingleTop = true }
+                            recording.acknowledgeFinished()
+                        }
+                    }
                     var splashVisible by remember { mutableStateOf(showSplash) }
                     // An interrupted ride can be recovered while the splash plays; get out of its way.
                     LaunchedEffect(state) { if (state is RecordingState.Active) splashVisible = false }
                     // Home composes under the splash, so its data is ready when the splash fades.
                     Box(Modifier.fillMaxSize()) {
-                        StridewayNavHost(rememberNavController(), recording = state is RecordingState.Active)
+                        val active = state is RecordingState.Active
+                        val entry by nav.currentBackStackEntryAsState()
+                        RecordingTouchGuard(enabled = active && entry?.destination?.route == Routes.RECORD,
+                            onHardwareKey = ::handleRecordingKey) {
+                            StridewayNavHost(nav, recording = active)
+                        }
                         AnimatedVisibility(visible = splashVisible, enter = EnterTransition.None, exit = fadeOut(tween(250))) {
                             StridewaySplash(onFinished = { splashVisible = false })
+                        }
+                        (state as? RecordingState.Interrupted)?.let {
+                            val error by recording.gpsError.collectAsStateWithLifecycle()
+                            InterruptedRideDialog(it.row.name, error, recording::resumeInterrupted, recording::finishInterrupted)
                         }
                     }
                 }
@@ -87,7 +113,10 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean =
+        handleRecordingKey(event) || super.dispatchKeyEvent(event)
+
+    private fun handleRecordingKey(event: KeyEvent): Boolean {
         val key = when (event.keyCode) {
             KeyEvent.KEYCODE_VOLUME_UP -> HardwareKey.VOLUME_UP
             KeyEvent.KEYCODE_VOLUME_DOWN -> HardwareKey.VOLUME_DOWN
@@ -98,6 +127,6 @@ class MainActivity : ComponentActivity() {
             if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) keyBus.emit(key)
             return true
         }
-        return super.dispatchKeyEvent(event)
+        return false
     }
 }

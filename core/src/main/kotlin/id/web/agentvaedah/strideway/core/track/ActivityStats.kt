@@ -43,7 +43,7 @@ object ActivityStatsCalculator {
         var maxKmh = 0.0
         for ((a, b) in timed.zipWithNext()) {
             val dt = b.timeMs!! - a.timeMs!!
-            if (dt <= 0 || dt > MAX_GAP_MS) continue
+            if (a.leg != b.leg || dt <= 0 || dt > MAX_GAP_MS) continue
             val kmh = Geo.distanceM(a.latLon, b.latLon) / (dt / 1000.0) * 3.6
             if (kmh >= MOVING_KMH) {
                 moving += dt

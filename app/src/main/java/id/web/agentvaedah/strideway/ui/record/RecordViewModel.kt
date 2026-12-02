@@ -110,14 +110,13 @@ class RecordViewModel @Inject constructor(
         }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
-    private val _display = MutableStateFlow(DisplayMode.SPLIT)
-    val display: StateFlow<DisplayMode> = _display.asStateFlow()
+    private val _display = MutableStateFlow<Pair<Long, DisplayMode>?>(null)
+    fun displayFor(s: RecordingState.Active, choice: Pair<Long, DisplayMode>?): DisplayMode =
+        choice?.takeIf { it.first == s.activityId }?.second ?: if (s.resumed) DisplayMode.METRICS else DisplayMode.SPLIT
+    val displayChoice = _display.asStateFlow()
 
     private val _sport = MutableStateFlow(Sport.RIDE)
     val sport: StateFlow<Sport> = _sport.asStateFlow()
-
-    private val _recovered = MutableStateFlow<Long?>(null)
-    val recovered: StateFlow<Long?> = _recovered.asStateFlow()
 
     init {
         viewModelScope.launch {
@@ -128,7 +127,6 @@ class RecordViewModel @Inject constructor(
                 }
             }
         }
-        viewModelScope.launch { _recovered.value = controller.recoverInterrupted() }
     }
 
     fun setKeysActive(active: Boolean) {
@@ -152,12 +150,6 @@ class RecordViewModel @Inject constructor(
     fun stop() = controller.stop()
 
     fun discard() = controller.discard()
-
-    fun acknowledgeFinished() = controller.acknowledgeFinished()
-
-    fun dismissRecovered() {
-        _recovered.value = null
-    }
 
     fun clearNavRoute() = selectRoute(null)
 
@@ -185,16 +177,18 @@ class RecordViewModel @Inject constructor(
     }
 
     fun setDisplay(mode: DisplayMode) {
-        _display.value = mode
+        val active = state.value as? RecordingState.Active ?: return
+        _display.value = active.activityId to mode
     }
 
     fun cycleDisplay() {
-        _display.value = when (_display.value) {
+        val active = state.value as? RecordingState.Active ?: return
+        setDisplay(when (displayFor(active, _display.value)) {
             DisplayMode.SPLIT -> DisplayMode.METRICS
             DisplayMode.METRICS -> DisplayMode.MAP
             DisplayMode.MAP -> DisplayMode.ELEVATION
             DisplayMode.ELEVATION -> DisplayMode.SPLIT
-        }
+        })
     }
 
     override fun onCleared() {

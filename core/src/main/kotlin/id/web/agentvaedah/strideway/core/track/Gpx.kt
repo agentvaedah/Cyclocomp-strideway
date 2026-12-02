@@ -19,8 +19,12 @@ object Gpx {
             ?: root.child("metadata")?.child("name")?.text?.ifBlank { null }
         val sport = trk?.child("type")?.text?.let(::sportFromType)
 
-        val nodes = root.descendants("trkpt").ifEmpty { root.descendants("rtept") }.ifEmpty { root.children("wpt") }
-        val points = nodes.mapNotNull(::toPoint)
+        val segments = root.descendants("trkseg")
+        val points = segments.flatMapIndexed { leg, segment ->
+            segment.children("trkpt").mapNotNull { toPoint(it)?.copy(leg = leg) }
+        }.ifEmpty { root.descendants("trkpt").mapNotNull(::toPoint) }
+            .ifEmpty { root.descendants("rtept").mapNotNull(::toPoint) }
+            .ifEmpty { root.children("wpt").mapNotNull(::toPoint) }
         if (points.isEmpty()) throw TrackParseException("GPX tidak berisi titik lokasi")
         return Track(name, sport, points)
     }
@@ -33,7 +37,8 @@ object Gpx {
         track.name?.let { append("    <name>").append(MiniXml.escape(it)).append("</name>\n") }
         track.sport?.let { append("    <type>").append(if (it == Sport.RUN) "running" else "cycling").append("</type>\n") }
         append("    <trkseg>\n")
-        for (p in track.points) {
+        for ((i, p) in track.points.withIndex()) {
+            if (i > 0 && track.points[i - 1].leg != p.leg) append("    </trkseg>\n    <trkseg>\n")
             append("      <trkpt lat=\"").append(coord(p.lat)).append("\" lon=\"").append(coord(p.lon)).append("\">")
             p.ele?.let { append("<ele>").append(String.format(Locale.US, "%.1f", it)).append("</ele>") }
             p.timeMs?.let { append("<time>").append(Instant.ofEpochMilli(it)).append("</time>") }

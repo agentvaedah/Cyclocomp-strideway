@@ -35,7 +35,7 @@ private fun km(m: Double) = String.format(Locale.US, "%.1f", m / 1000).replace('
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CueSheetDialog(name: String, cues: List<Cue>, lengthM: Double, onDismiss: () -> Unit) {
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    ModalBottomSheet(onDismissRequest = onDismiss, modifier = LocalRideTouchObserver.current) {
         Column(Modifier.navigationBarsPadding()) {
             Text("Daftar belokan", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(horizontal = 16.dp))
             Text("$name · ${km(lengthM)} km · ${cues.size} belokan", style = MaterialTheme.typography.bodySmall, color = Palette.TextMuted, modifier = Modifier.padding(horizontal = 16.dp))

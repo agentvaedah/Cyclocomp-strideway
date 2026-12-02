@@ -68,6 +68,8 @@ fun RoutePlayer(
     val ghostColor = Palette.TextMuted
     // Fewer points keep the per-frame GeoJSON update cheap on mid-range phones.
     val pts = remember(playback) { TrackStats.downsample(playback, 1_000) }
+    fun legs(samples: List<PlaybackPoint>) = samples.groupBy({ it.leg }, { LatLon(it.lat, it.lon) }).values.toList()
+    val fullLegs = remember(playback) { legs(playback) }
     val frames: List<FlyoverFrame> = remember(pts) { Playback.flyover(pts, FLYOVER_MS, FPS) }
     val t0 = pts.firstOrNull()?.timeMs ?: 0L
     val span = (pts.lastOrNull()?.timeMs ?: 0L) - t0
@@ -110,13 +112,13 @@ fun RoutePlayer(
             val p = progress
             if (p == null || pts.size < 2) {
                 MapLayers.setLine(st, "activity-ghost", emptyList(), ghostColor, 3f)
-                MapLayers.setLine(st, "activity", path, lineColor, 5f, lineStyle = MapLayers.LineStyle.TRACK)
+                MapLayers.setLine(st, "activity", path, lineColor, 5f, lineStyle = MapLayers.LineStyle.TRACK, legs = fullLegs)
                 MapLayers.setHeadingPuck(st, "activity-now", null, null, lineColor)
             } else {
                 val t = t0 + (span * p).toLong()
                 val prefix = Playback.prefix(pts, t)
-                MapLayers.setLine(st, "activity-ghost", path, ghostColor, 3f)
-                MapLayers.setLine(st, "activity", prefix.map { LatLon(it.lat, it.lon) }, lineColor, 5f, lineStyle = MapLayers.LineStyle.TRACK)
+                MapLayers.setLine(st, "activity-ghost", path, ghostColor, 3f, legs = fullLegs)
+                MapLayers.setLine(st, "activity", prefix.map { LatLon(it.lat, it.lon) }, lineColor, 5f, lineStyle = MapLayers.LineStyle.TRACK, legs = legs(prefix))
                 val here = prefix.last()
                 MapLayers.setHeadingPuck(st, "activity-now", LatLon(here.lat, here.lon), null, lineColor)
             }
@@ -136,8 +138,8 @@ fun RoutePlayer(
                 last = i
                 val f = frames[i]
                 val prefix = Playback.prefix(pts, f.timeMs)
-                MapLayers.setLine(st, "activity-ghost", path, ghostColor, 3f)
-                MapLayers.setLine(st, "activity", prefix.map { LatLon(it.lat, it.lon) }, lineColor, 5f, lineStyle = MapLayers.LineStyle.TRACK)
+                MapLayers.setLine(st, "activity-ghost", path, ghostColor, 3f, legs = fullLegs)
+                MapLayers.setLine(st, "activity", prefix.map { LatLon(it.lat, it.lon) }, lineColor, 5f, lineStyle = MapLayers.LineStyle.TRACK, legs = legs(prefix))
                 MapLayers.setHeadingPuck(st, "activity-now", f.position, f.bearing.toFloat(), lineColor)
                 m.moveCamera(
                     CameraUpdateFactory.newCameraPosition(

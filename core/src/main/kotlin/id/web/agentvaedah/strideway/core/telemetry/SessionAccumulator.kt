@@ -19,42 +19,52 @@ class SessionAccumulator(
     private val athlete: Athlete,
     private val sport: Sport,
     private val startMs: Long,
+    checkpoint: RideCheckpoint? = null,
+    resumeMs: Long = startMs,
 ) {
     private val autoPause = AutoPause()
     private val gain = ElevationGain()
     private val grade = GradeWindow()
 
-    private var clockMs = startMs
-    private var movingMs = 0L
-    private var manualPaused = false
+    private var clockMs = resumeMs
+    private var awaitingResumedFix = checkpoint != null
+    private var movingMs = checkpoint?.movingMs ?: 0L
+    private var manualPaused = checkpoint?.manualPaused ?: false
 
     private var lastPos: LatLon? = null
     private var lastPosMs = 0L
     private var lastInterpolated = false
-    private var distanceM = 0.0
+    private var distanceM = checkpoint?.distanceM ?: 0.0
     private var speedMps = 0.0
-    private var maxSpeedMps = 0.0
+    private var maxSpeedMps = checkpoint?.maxSpeedMps ?: 0.0
     private var gpsAltitude: Double? = null
     private var baroOffset: Double? = null
     private var pressureAltitude: Double? = null
     private var gainFromPressure: Boolean? = null
-    private var maxAltitude: Double? = null
+    private var maxAltitude: Double? = checkpoint?.maxAltitude
     private var baroMs = NEVER
     private var gradePct: Double? = null
 
     private var hr: Int? = null
     private var hrMs = NEVER
-    private var hrSum = 0L
-    private var hrCount = 0
-    private var hrMax: Int? = null
+    private var hrSum = checkpoint?.hrSum ?: 0L
+    private var hrCount = checkpoint?.hrCount ?: 0
+    private var hrMax: Int? = checkpoint?.hrMax
     private var cadence: Int? = null
     private var cadenceMs = NEVER
     private var power: Int? = null
     private var powerMs = NEVER
-    private var powerSum = 0L
-    private var powerCount = 0
+    private var powerSum = checkpoint?.powerSum ?: 0L
+    private var powerCount = checkpoint?.powerCount ?: 0
 
-    private var calories = 0.0
+    private var calories = checkpoint?.calories ?: 0.0
+    private val priorGain = checkpoint?.gainM ?: 0.0
+
+    fun checkpoint(now: Long): RideCheckpoint {
+        tick(now)
+        return RideCheckpoint(now, movingMs, distanceM, gain.gainM + priorGain, maxAltitude, maxSpeedMps,
+            calories, hrSum, hrCount, hrMax, powerSum, powerCount, manualPaused)
+    }
 
     private val paused: Boolean get() = manualPaused || autoPause.isPaused
 
@@ -65,19 +75,20 @@ class SessionAccumulator(
         speedMps: Double?,
         interpolated: Boolean,
         verticalAccuracyM: Double? = null,
-    ) {
-        advanceClock(timeMs)
+    ): Boolean {
+        if (pos.lat !in -90.0..90.0 || pos.lon !in -180.0..180.0) return false
         val prev = lastPos
         val dt = (timeMs - lastPosMs) / 1000.0
         val step = if (prev != null) Geo.distanceM(prev, pos) else 0.0
-        if (prev != null && dt <= 0) return
-        if (prev != null && dt > 0 && step / dt > MAX_PLAUSIBLE_MPS) return
+        if (prev != null && (dt <= 0 || step / dt > GpsTrackFilter.MAX_SPEED)) return false
+        advanceClock(timeMs)
+        if (!interpolated) awaitingResumedFix = false
 
         val speed = when {
             speedMps != null -> speedMps
             prev != null && dt > 0 -> step / dt
             else -> 0.0
-        }.coerceIn(0.0, MAX_PLAUSIBLE_MPS)
+        }.coerceIn(0.0, GpsTrackFilter.MAX_SPEED)
 
         this.speedMps = speed
         lastInterpolated = interpolated
@@ -106,6 +117,14 @@ class SessionAccumulator(
         }
         lastPos = pos
         lastPosMs = timeMs
+        return true
+    }
+
+    fun breakTrack() {
+        lastPos = null
+        gradePct = null
+        grade.reset()
+        gain.reset()
     }
 
     /** Called on pause: altitude held while stopped is not climbing. */
@@ -176,7 +195,7 @@ class SessionAccumulator(
             avgSpeedKmh = if (movingMs > 0) distanceM / (movingMs / 1000.0) * 3.6 else 0.0,
             maxSpeedKmh = maxSpeedMps * 3.6,
             altitudeM = currentAltitude(timeMs),
-            elevationGainM = gain.gainM,
+            elevationGainM = gain.gainM + priorGain,
             maxElevationM = maxAltitude,
             gradePercent = gradePct,
             heartRate = hrNow,
@@ -206,7 +225,7 @@ class SessionAccumulator(
         val dt = timeMs - clockMs
         if (dt <= 0) return
         clockMs = timeMs
-        if (paused) return
+        if (paused || awaitingResumedFix) return
         movingMs += dt
         val hrForCalories = hr.takeIf { timeMs - hrMs <= HR_CALORIE_WINDOW_MS }
         val perMinute = if (hrForCalories != null) {
@@ -218,7 +237,6 @@ class SessionAccumulator(
     }
 
     private companion object {
-        const val MAX_PLAUSIBLE_MPS = 30.0
         const val BARO_REANCHOR_M = 20.0
         const val SENSOR_STALE_MS = 5_000L
 

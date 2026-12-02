@@ -56,6 +56,7 @@ data class ActivityEntity(
     @ColumnInfo(defaultValue = "0") val effortsVersion: Int = 0,
     /** ActivityStatsCalculator.VERSION the stored summary was computed with; 0 means recompute. */
     @ColumnInfo(defaultValue = "0") val statsVersion: Int = 0,
+    val recordingCheckpoint: String? = null,
 )
 
 @Serializable
@@ -78,6 +79,7 @@ data class TrackPointEntity(
     val cadence: Int? = null,
     val power: Int? = null,
     val interpolated: Boolean = false,
+    @ColumnInfo(defaultValue = "0") val leg: Int = 0,
 )
 
 object RouteSource {

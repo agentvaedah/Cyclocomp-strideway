@@ -25,7 +25,7 @@ enum class RecordKey(val sport: Sport, val label: String, val better: Better, va
     val isEffort: Boolean get() = meters > 0
 }
 
-data class EffortPoint(val lat: Double, val lon: Double, val timeMs: Long)
+data class EffortPoint(val lat: Double, val lon: Double, val timeMs: Long, val leg: Int = 0)
 
 /** Fastest time over a distance: [seconds] between points [startIdx] and [endIdx] (interpolated at the end). */
 data class Effort(val seconds: Double, val startIdx: Int, val endIdx: Int)
@@ -45,7 +45,8 @@ object BestEfforts {
         if (points.size < 2) return null
         val cum = DoubleArray(points.size)
         for (i in 1 until points.size) {
-            cum[i] = cum[i - 1] + Geo.distanceM(LatLon(points[i - 1].lat, points[i - 1].lon), LatLon(points[i].lat, points[i].lon))
+            cum[i] = cum[i - 1] + if (points[i - 1].leg == points[i].leg)
+                Geo.distanceM(LatLon(points[i - 1].lat, points[i - 1].lon), LatLon(points[i].lat, points[i].lon)) else 0.0
         }
         if (cum.last() < meters) return null
         var best: Effort? = null

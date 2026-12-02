@@ -1,5 +1,8 @@
 package id.web.agentvaedah.strideway.data.repo
 
+import androidx.room.withTransaction
+import id.web.agentvaedah.strideway.data.db.StridewayDatabase
+
 import id.web.agentvaedah.strideway.core.geo.Polyline
 import id.web.agentvaedah.strideway.core.model.ActivitySummary
 import id.web.agentvaedah.strideway.core.model.Athlete
@@ -12,6 +15,9 @@ import id.web.agentvaedah.strideway.core.records.BestEfforts
 import id.web.agentvaedah.strideway.core.records.EffortPoint
 import id.web.agentvaedah.strideway.core.stats.StatActivity
 import id.web.agentvaedah.strideway.core.telemetry.LiveMetrics
+import id.web.agentvaedah.strideway.core.telemetry.RideCheckpoint
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import id.web.agentvaedah.strideway.core.track.ActivityStatsCalculator
 import id.web.agentvaedah.strideway.core.track.TrackStats
 import id.web.agentvaedah.strideway.data.db.ActivityDao
@@ -31,6 +37,7 @@ import kotlinx.coroutines.flow.map
 
 @Singleton
 class ActivityRepository @Inject constructor(
+    private val db: StridewayDatabase,
     private val activityDao: ActivityDao,
     private val pointDao: TrackPointDao,
     private val effortDao: BestEffortDao,
@@ -52,21 +59,36 @@ class ActivityRepository @Inject constructor(
     suspend fun createLive(sport: Sport, startMs: Long): Long =
         activityDao.insert(ActivityEntity(sport = sport, name = defaultName(sport, startMs), startMs = startMs))
 
-    suspend fun appendPoints(points: List<TrackPointEntity>) {
-        if (points.isNotEmpty()) pointDao.insertAll(points)
-    }
-
     suspend fun interruptedSession(): ActivityEntity? = activityDao.interrupted()
 
+    suspend fun checkpoint(id: Long, snapshot: RideCheckpoint, batch: List<TrackPointEntity>) =
+        activityDao.checkpoint(id, Json.encodeToString(snapshot), batch)
+
+    suspend fun restoreCheckpoint(row: ActivityEntity, athlete: Athlete, storedPoints: List<TrackPointEntity>? = null): RideCheckpoint {
+        row.recordingCheckpoint?.let { value ->
+            try { return checkpointJson.decodeFromString<RideCheckpoint>(value) }
+            catch (_: kotlinx.serialization.SerializationException) { /* Fall back to committed points. */ }
+        }
+        val points = storedPoints ?: points(row.id)
+        // Pre-checkpoint builds saved only points. Keep even a row created before the first fix.
+        val stats = ActivityStatsCalculator.compute(points.map { it.toTrackPoint() }, row.sport, athlete)
+        val hr = points.mapNotNull { it.hr }
+        val power = points.mapNotNull { it.power }
+        return RideCheckpoint(points.lastOrNull()?.timeMs ?: row.startMs, stats.movingMs, stats.distanceM,
+            stats.elevationGainM, stats.maxElevationM, stats.maxSpeedKmh / 3.6, stats.calories,
+            hr.sumOf { it.toLong() }, hr.size, stats.maxHr, power.sumOf { it.toLong() }, power.size)
+    }
+
     /** Writes final metrics for a recording; uses live metrics so numbers match what the rider saw. */
-    suspend fun finish(id: Long, m: LiveMetrics, athlete: Athlete) {
-        val existing = activityDao.get(id) ?: return
+    suspend fun finish(id: Long, m: LiveMetrics, athlete: Athlete) = db.withTransaction {
+        val existing = activityDao.get(id) ?: return@withTransaction
         val pts = pointDao.forActivity(id)
         val minutes = m.movingMs / 60_000.0
         val avgHr = m.avgHeartRate?.toDouble()
         activityDao.update(
             existing.copy(
                 elapsedMs = m.elapsedMs.coerceAtLeast(1),
+                recordingCheckpoint = null,
                 movingMs = m.movingMs,
                 distanceM = m.distanceM,
                 elevationGainM = m.elevationGainM,
@@ -115,7 +137,7 @@ class ActivityRepository @Inject constructor(
                 val time = p.timeMs ?: t.also { t += 1000 }
                 TrackPointEntity(
                     activityId = id, timeMs = time, lat = p.lat, lon = p.lon, ele = p.ele,
-                    hr = p.hr, cadence = p.cadence, power = p.power,
+                    hr = p.hr, cadence = p.cadence, power = p.power, leg = p.leg,
                 )
             },
         )
@@ -148,7 +170,7 @@ class ActivityRepository @Inject constructor(
     }
 
     private suspend fun computeEfforts(id: Long, sport: Sport, pts: List<TrackPointEntity>) {
-        val effortPoints = pts.filter { !it.interpolated }.map { EffortPoint(it.lat, it.lon, it.timeMs) }
+        val effortPoints = pts.filter { !it.interpolated }.map { EffortPoint(it.lat, it.lon, it.timeMs, it.leg) }
         val rows = BestEfforts.computeAll(effortPoints, sport).map { (key, e) ->
             BestEffortEntity(id, key.name, e.seconds, e.startIdx, e.endIdx)
         }
@@ -227,9 +249,10 @@ class ActivityRepository @Inject constructor(
 
     private fun encodePath(path: List<LatLon>): String = Polyline.encode(TrackStats.downsample(path, MAX_POLYLINE_POINTS))
 
-    private fun TrackPointEntity.toTrackPoint() = TrackPoint(lat, lon, ele, timeMs, hr, cadence, power)
+    private fun TrackPointEntity.toTrackPoint() = TrackPoint(lat, lon, ele, timeMs, hr, cadence, power, leg)
 
     companion object {
+        private val checkpointJson = Json { ignoreUnknownKeys = true }
         private const val MAX_POLYLINE_POINTS = 400
         private const val BACKFILL_BATCH = 10
 

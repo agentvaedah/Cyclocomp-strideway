@@ -97,7 +97,6 @@ fun StridewayNavHost(navController: NavHostController, recording: Boolean) {
                 }
                 composable(Routes.RECORD) {
                     RecordScreen(
-                        onOpenActivity = { navController.navigate(Routes.activity(it)) },
                         onOpenWeather = { navController.navigate(Routes.WEATHER) },
                     )
                 }

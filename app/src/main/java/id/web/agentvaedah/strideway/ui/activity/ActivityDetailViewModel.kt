@@ -129,7 +129,7 @@ class ActivityDetailViewModel @Inject constructor(
                     path = visible.map { LatLon(it.lat, it.lon) },
                     charts = buildCharts(points),
                     hiddenByPrivacy = points.size - visible.size,
-                    playback = if (a.hideMap) emptyList() else visible.map { PlaybackPoint(it.lat, it.lon, it.timeMs, it.ele, it.speedMps, it.hr) },
+                    playback = visible.map { PlaybackPoint(it.lat, it.lon, it.timeMs, it.ele, it.speedMps, it.hr, it.leg) },
                     fullPath = points.map { LatLon(it.lat, it.lon) },
                     fullTimes = points.map { it.timeMs },
                 )
@@ -219,7 +219,7 @@ class ActivityDetailViewModel @Inject constructor(
         viewModelScope.launch {
             val privacy = settings.privacyZone.first()
             val pts = if (a.hideMap) visiblePoints(privacy, a.copy(hideMap = false)) else visiblePoints(privacy, a)
-            val track = Track(a.name, a.sport, pts.map { TrackPoint(it.lat, it.lon, it.ele, it.timeMs, it.hr, it.cadence, it.power) })
+            val track = Track(a.name, a.sport, pts.map { TrackPoint(it.lat, it.lon, it.ele, it.timeMs, it.hr, it.cadence, it.power, it.leg) })
             val content = when (format) {
                 ExportFormat.GPX -> Gpx.write(track)
                 ExportFormat.TCX -> Tcx.write(track, a.sport)

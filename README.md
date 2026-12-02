@@ -12,6 +12,8 @@ Backend multi-tenant (FastAPI, PostGIS, CT106) dan unggah otomatis ke Strava ada
 
 Untuk build per commit, [workflow Android](https://github.com/agentvaedah/Cyclocomp-strideway/actions/workflows/android.yml) menjalankan unit test dan menyediakan artefak `strideway-debug-apk`.
 
+Untuk uji perjalanan tanpa mengganti instalasi utama, jalankan `bash ./gradlew :app:assembleRideTest`. APK di `app/build/outputs/apk/rideTest/` muncul sebagai **Strideway Uji** dengan izin, pengaturan, dan riwayat terpisah. Ekspor aktivitas uji yang ingin disimpan sebelum menghapus aplikasi uji.
+
 ## Build
 
 Kebutuhan: Android Studio Ladybug (2024.2) atau lebih baru, JDK 17, Android SDK 35.

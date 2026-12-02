@@ -17,11 +17,19 @@ android {
         applicationId = "id.web.agentvaedah.strideway"
         minSdk = 26
         targetSdk = 35
-        versionCode = 7
-        versionName = "0.6.0-preview.1"
+        versionCode = 8
+        versionName = "0.6.0"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
+    sourceSets.getByName("androidTest").assets.srcDir("$projectDir/schemas")
 
     buildTypes {
+        create("rideTest") {
+            initWith(getByName("debug"))
+            applicationIdSuffix = ".ridetest"
+            versionNameSuffix = "-ride-test"
+            matchingFallbacks += "debug"
+        }
         release {
             isMinifyEnabled = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
@@ -87,4 +95,6 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
 
     implementation(libs.maplibre.android)
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.androidx.test.ext.junit)
 }

@@ -29,7 +29,7 @@ fun RouteSwitchSheet(
     onSelect: (Long?) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    ModalBottomSheet(onDismissRequest = onDismiss, modifier = LocalRideTouchObserver.current) {
         Column(Modifier.navigationBarsPadding()) {
             Text("Pilih rute", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
             LazyColumn {
