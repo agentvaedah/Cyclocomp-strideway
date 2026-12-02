@@ -17,6 +17,7 @@ struct HomeView: View {
     @Environment(AppNav.self) private var nav
     @AppStorage("home.eventID") private var eventID = ""
     @AppStorage("athlete.name") private var athlete = ""
+    @AppStorage("athlete.weeklyKM") private var weeklyGoal = 75
     @State private var budgetSheet: SavedCourse?
     @State private var error: String?
 
@@ -51,11 +52,18 @@ struct HomeView: View {
                                 .background(Color.signal.opacity(0.15), in: Circle())
                         }.accessibilityLabel("Buka profil")
                     }
-                    HStack {
-                        BrandMetric(label: "MINGGU INI", value: RideFormat.number(week.reduce(0) { $0 + $1.meters } / 1000, digits: 0), unit: "km")
-                        let gain = week.compactMap(\.ascentMeters)
-                        BrandMetric(label: "NAIK", value: gain.count == week.count ? RideFormat.number(gain.reduce(0,+), digits: 0) : "—", unit: "m")
-                        BrandMetric(label: "AKTIVITAS", value: String(week.count))
+                    let weeklyKM = week.reduce(0) { $0 + $1.meters } / 1000
+                    VStack(alignment: .leading) {
+                        HStack {
+                            BrandMetric(label: "MINGGU INI", value: RideFormat.number(weeklyKM, digits: 0), unit: "km")
+                            let gain = week.compactMap(\.ascentMeters)
+                            BrandMetric(label: "NAIK", value: gain.count == week.count ? RideFormat.number(gain.reduce(0,+), digits: 0) : "—", unit: "m")
+                            BrandMetric(label: "AKTIVITAS", value: String(week.count))
+                        }
+                        ProgressView(value: min(weeklyKM, Double(weeklyGoal)), total: Double(weeklyGoal)) {
+                            Text("Target mingguan · " + RideFormat.number(weeklyKM) + " / " + String(weeklyGoal) + " km")
+                                .font(BrandFont.label)
+                        }
                     }.strideCard()
                     eventCard
                     trainingCard
