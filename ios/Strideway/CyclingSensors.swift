@@ -51,7 +51,7 @@ final class CyclingSensors: NSObject, @preconcurrency CBCentralManagerDelegate, 
     private(set) var status = ""
     private struct Reading { let value: Double; let time: Date; let device: UUID }
     private var latest: [String: Reading] = [:]
-    private var crank: [UUID: (count: UInt16, time: UInt16)] = [:]
+    private var crank: [UUID: (count: UInt16, time: UInt16, changedAt: Date)] = [:]
 
     func value(_ metric: String, at date: Date) -> Double? {
         guard let reading = latest[metric], abs(date.timeIntervalSince(reading.time)) <= 12 else { return nil }
@@ -118,8 +118,14 @@ final class CyclingSensors: NSObject, @preconcurrency CBCentralManagerDelegate, 
         case .pressure(let x): put("pressure", x)
         case .humidity(let x): put("humidity", x)
         case .crank(let count, let time):
-            defer { crank[device] = (count,time) }
-            guard let last = crank[device], time != last.time else { return }
+            let now = Date.now
+            let last = crank[device]
+            if let last, count == last.count, time == last.time {
+                if now.timeIntervalSince(last.changedAt) >= 3 { put("cadence", 0) }
+                return
+            }
+            crank[device] = (count,time,now)
+            guard let last, time != last.time else { return }
             let rpm = Double(count &- last.count) * 60 * 1024 / Double(time &- last.time)
             if rpm <= 255 { put("cadence", rpm.rounded()) }
         }
