@@ -14,7 +14,7 @@ permissions:
 jobs:
   ios:
     name: iPhone Simulator tests and unsigned device build
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 35
     defaults:
       run:
@@ -24,9 +24,22 @@ jobs:
       - name: Select an iPhone supported by Xcode
         run: |
           xcodebuild -version
-          xcodebuild -project Strideway.xcodeproj -scheme Strideway -showdestinations > "$RUNNER_TEMP/destinations"
-          DEVICE_ID=$(sed -nE '/platform:iOS Simulator,.*name:iPhone/s/.*id:([A-Fa-f0-9-]{36}),.*/\1/p' "$RUNNER_TEMP/destinations" | head -1)
-          if [ -z "$DEVICE_ID" ]; then cat "$RUNNER_TEMP/destinations"; exit 1; fi
+          select_runtime() {
+            xcrun simctl list runtimes -j | jq -r --arg sdk "$(xcrun --sdk iphonesimulator --show-sdk-version)" '
+              [.runtimes[] | select(.isAvailable and (.identifier | contains("SimRuntime.iOS-")))
+               | select((.version | split(".") | map(tonumber)) <= ($sdk | split(".") | map(tonumber)))]
+              | sort_by(.version | split(".") | map(tonumber)) | last // empty
+              | [.identifier, (.supportedDeviceTypes[] | select(.name | startswith("iPhone")) | .identifier)]
+              | .[0:2] | @tsv'
+          }
+          runtime=$(select_runtime)
+          if [ -z "$runtime" ]; then
+            xcodebuild -downloadPlatform iOS
+            runtime=$(select_runtime)
+          fi
+          read -r runtime_id device_type <<< "$runtime"
+          DEVICE_ID=$(xcrun simctl create "Strideway CI" "$device_type" "$runtime_id")
+          xcrun simctl bootstatus "$DEVICE_ID" -b
           echo "DEVICE_ID=$DEVICE_ID" >> "$GITHUB_ENV"
       - name: Test on iPhone Simulator
         run: |
