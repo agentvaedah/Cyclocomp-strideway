@@ -24,20 +24,28 @@ struct TrackFilter {
               fix.timestamp >= start, (0...30).contains(age),
               lastFix.map({ fix.timestamp > $0.timestamp }) ?? true else { return nil }
 
-        guard let previous = anchor, let last = lastFix,
-              fix.timestamp.timeIntervalSince(last.timestamp) <= 20 else {
+        let last = lastFix
+        lastFix = fix
+        let gap = last.map { fix.timestamp.timeIntervalSince($0.timestamp) }
+        var inferred = 0.0
+        if let last, let gap, gap <= 20 {
+            inferred = fix.distance(from: last) / gap
+            guard inferred <= 45 else {
+                // Keep only the observation for pairwise validation. The next credible pair
+                // must begin a new segment, never a straight line to the pre-jump anchor.
+                anchor = nil
+                metersPerSecond = 0
+                return nil
+            }
+        }
+        guard let previous = anchor, let gap, gap <= 20 else {
             anchor = fix
-            lastFix = fix
             metersPerSecond = max(0, fix.speed)
             return TrackStep(location: fix, startsSegment: true)
         }
 
         let dt = fix.timestamp.timeIntervalSince(previous.timestamp)
         let distance = fix.distance(from: previous)
-        let inferred = fix.distance(from: last) / fix.timestamp.timeIntervalSince(last.timestamp)
-        // Accumulate small steps against the last accepted point, but never join a GPS jump.
-        guard inferred <= 45 else { return nil }
-        lastFix = fix
         guard distance >= max(3, min(fix.horizontalAccuracy, previous.horizontalAccuracy) / 2) else {
             metersPerSecond = max(0, fix.speed)
             return nil

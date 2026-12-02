@@ -109,7 +109,7 @@ final class RideJournalTests: XCTestCase {
         try append(32, 107, to: journal)
         try append(33, 108, to: journal)
         try append(34, 108.0001, to: journal)
-        XCTAssertEqual(journal.path.map(\.coordinates.count), [1, 1])
+        XCTAssertEqual(journal.path.map(\.coordinates.count), [1, 1, 1])
         XCTAssertEqual(journal.ride?.meters, 0)
         XCTAssertEqual(journal.ride?.moving, 0)
     }
@@ -120,10 +120,16 @@ final class RideJournalTests: XCTestCase {
         for second in 1...60 {
             try append(Double(second), 106.82, to: journal)
         }
-        try append(61, 106.83, to: journal) // ~1 km in one second after a stop
-        XCTAssertEqual(journal.ride?.meters, 0)
-        try append(62, 106.8201, to: journal)
-        XCTAssertEqual(journal.ride?.moving ?? 0, 2, accuracy: 0.001)
+        try append(61, 106.8201, to: journal)
+        XCTAssertEqual(journal.ride?.moving ?? 0, 1, accuracy: 0.001)
         XCTAssertEqual(journal.ride?.meters ?? 0, 11, accuracy: 1)
+        // A persistent ~110 m shift eventually appears slower than 45 m/s if timed
+        // against the pre-jump location. It must stay disconnected.
+        for second in 62...70 {
+            try append(Double(second), 106.8211, to: journal)
+        }
+        XCTAssertEqual(journal.path.map(\.coordinates.count), [2, 1])
+        XCTAssertEqual(journal.ride?.meters ?? 0, 11, accuracy: 1)
+        XCTAssertEqual(journal.ride?.moving ?? 0, 1, accuracy: 0.001)
     }
 }
