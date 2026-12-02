@@ -26,7 +26,7 @@ private struct RecorderRoot: View {
                     HistoryView(journal: recorder.journal)
                         .tabItem { Label("Riwayat", systemImage: "clock.arrow.circlepath") }
                 }
-                .modelContainer(recorder.journal.context.container)
+                .modelContainer(recorder.journal.container)
                 .tint(.signal)
             } else if failed {
                 ContentUnavailableView {
@@ -49,8 +49,10 @@ private struct RecorderRoot: View {
     private func load() {
         do {
             let config = ModelConfiguration(cloudKitDatabase: .none)
+            try FileManager.default.createDirectory(at: config.url.deletingLastPathComponent(),
+                                                     withIntermediateDirectories: true)
             let container = try ModelContainer(for: Ride.self, TrackPoint.self, configurations: config)
-            recorder = try Recorder(journal: RideJournal(context: container.mainContext))
+            recorder = try Recorder(journal: RideJournal(container: container))
             failed = false
         } catch {
             failed = true

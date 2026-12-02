@@ -56,7 +56,8 @@ extension Array where Element == TrackSegment {
 /// Only the elapsed value at that boundary survives a process termination.
 @MainActor @Observable
 final class RideJournal {
-    let context: ModelContext
+    let container: ModelContainer
+    var context: ModelContext { container.mainContext }
     private(set) var ride: Ride?
     private(set) var path: [TrackSegment] = []
     private var filter = TrackFilter()
@@ -65,8 +66,8 @@ final class RideJournal {
     private var elapsedAtStart = 0.0
     var isRecording: Bool { clockStart != nil }
 
-    init(context: ModelContext) throws {
-        self.context = context
+    init(container: ModelContainer) throws {
+        self.container = container
         context.autosaveEnabled = false
         var draft = FetchDescriptor<Ride>(predicate: #Predicate { $0.finished == nil })
         draft.fetchLimit = 1

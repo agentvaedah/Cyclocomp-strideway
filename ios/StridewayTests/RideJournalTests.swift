@@ -19,7 +19,7 @@ final class RideJournalTests: XCTestCase {
         let config = url.map { ModelConfiguration(url: $0, cloudKitDatabase: .none) }
             ?? ModelConfiguration(isStoredInMemoryOnly: true, cloudKitDatabase: .none)
         let container = try ModelContainer(for: Ride.self, TrackPoint.self, configurations: config)
-        return try RideJournal(context: container.mainContext)
+        return try RideJournal(container: container)
     }
 
     private func append(_ seconds: Double, _ longitude: Double, to journal: RideJournal) throws {
