@@ -139,10 +139,9 @@ final class Recorder: NSObject, @preconcurrency CLLocationManagerDelegate {
     func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
         guard journal.isRecording else { return }
         let before = journal.ride?.pointCount
-        if persist({ try journal.append(locations, sensors: sensors) }), before != journal.ride?.pointCount {
-            notice = nil
-            if let words = journal.announcement { say(words) }
-        }
+        guard persist({ try journal.append(locations, sensors: sensors) }) else { return }
+        if before != journal.ride?.pointCount { notice = nil }
+        if let words = journal.announcement { say(words) }
     }
 
     private func say(_ words: String) {
