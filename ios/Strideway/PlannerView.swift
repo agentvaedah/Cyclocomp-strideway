@@ -12,6 +12,8 @@ struct PlannerView: View {
     @State private var name: String
     @State private var route: RouteShape?
     @State private var stats: RouteStats?
+    @State private var mapboxViewport: MKCoordinateRegion?
+    @State private var searchID = UUID()
     @State private var position: MapCameraPosition
     @State private var coordinate = ""
     @State private var query = ""
@@ -54,7 +56,7 @@ struct PlannerView: View {
                     Group {
                         if base.mapboxStyle != nil, access.token != nil {
                             RouteTileMap(base: base, segments: route?.sections ?? [], stops: stops, onTap: append,
-                                         onViewportChange: { position = .region($0) })
+                                         onViewportChange: { mapboxViewport = $0 })
                         } else {
                             waypointMap
                         }
@@ -166,15 +168,30 @@ struct PlannerView: View {
     private func search() {
         let search = MKLocalSearch.Request()
         search.naturalLanguageQuery = query
-        if let region = position.region { search.region = region }
+        let useMapbox = base.mapboxStyle != nil && access.token != nil
+        let visible = useMapbox ? mapboxViewport ?? position.region : nil
+        if let region = visible ?? position.region { search.region = region }
+        if #available(iOS 18.0, *), visible != nil { search.regionPriority = .required }
         let term = query
+        let id = UUID()
+        searchID = id
+        places = []
+        error = nil
         Task {
             do {
                 let result = try await MKLocalSearch(request: search).start()
-                guard query == term else { return }
-                places = Array(result.mapItems.prefix(5))
-                if places.isEmpty { error = "Tempat tidak ditemukan." }
-            } catch { self.error = "Pencarian tempat memerlukan koneksi Apple Maps. Anda juga dapat memasukkan koordinat." }
+                guard query == term, id == searchID else { return }
+                let items = result.mapItems.filter { item in
+                    visible?.containsPlace(item.placemark.coordinate) ?? true
+                }
+                places = Array(items.prefix(5))
+                if places.isEmpty { error = "Tempat tidak ditemukan. Perluas area peta atau ubah pencarian." }
+            } catch {
+                guard query == term, id == searchID else { return }
+                self.error = (error as? MKError)?.code == .placemarkNotFound
+                    ? "Tempat tidak ditemukan. Perluas area peta atau ubah pencarian."
+                    : "Pencarian tempat memerlukan koneksi Apple Maps. Anda juga dapat memasukkan koordinat."
+            }
         }
     }
     private func invalidate() {
@@ -236,5 +253,14 @@ struct PlannerView: View {
             }
             dismiss()
         } catch { self.error = "Rute gagal disimpan ke perangkat." }
+    }
+}
+
+
+extension MKCoordinateRegion {
+    func containsPlace(_ point: CLLocationCoordinate2D) -> Bool {
+        let delta = abs(point.longitude - center.longitude)
+        return abs(point.latitude - center.latitude) <= span.latitudeDelta / 2 &&
+            min(delta, 360 - delta) <= span.longitudeDelta / 2
     }
 }

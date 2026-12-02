@@ -1,4 +1,5 @@
 import XCTest
+import MapKit
 @testable import Strideway
 
 final class MapSettingsTests: XCTestCase {
@@ -38,6 +39,17 @@ final class MapSettingsTests: XCTestCase {
         try token.set(nil)
         XCTAssertNil(try token.read())
         XCTAssertEqual(try coach.read(), "local-coach-fixture")
+    }
+
+    func testPlannerSearchRejectsDistantResultsAndHandlesAntimeridian() {
+        let jakarta = MKCoordinateRegion(center: .init(latitude: -6.175, longitude: 106.825),
+                                         span: .init(latitudeDelta: 0.2, longitudeDelta: 0.2))
+        XCTAssertTrue(jakarta.containsPlace(.init(latitude: -6.18, longitude: 106.82)))
+        XCTAssertFalse(jakarta.containsPlace(.init(latitude: 47.61, longitude: -122.33)))
+        let crossing = MKCoordinateRegion(center: .init(latitude: 0, longitude: 179.99),
+                                          span: .init(latitudeDelta: 1, longitudeDelta: 1))
+        XCTAssertTrue(crossing.containsPlace(.init(latitude: 0, longitude: -179.99)))
+        XCTAssertFalse(crossing.containsPlace(.init(latitude: 0, longitude: -170)))
     }
 
     private struct StyleDocument: Decodable {
