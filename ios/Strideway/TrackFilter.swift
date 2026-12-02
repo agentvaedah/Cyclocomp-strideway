@@ -25,9 +25,9 @@ struct TrackFilter {
               lastFixTime.map({ fix.timestamp > $0 }) ?? true else { return nil }
 
         let gap = lastFixTime.map { fix.timestamp.timeIntervalSince($0) }
-        lastFixTime = fix.timestamp
         guard let previous = anchor, let gap, gap <= 20 else {
             anchor = fix
+            lastFixTime = fix.timestamp
             metersPerSecond = max(0, fix.speed)
             return TrackStep(location: fix, startsSegment: true)
         }
@@ -36,11 +36,8 @@ struct TrackFilter {
         let distance = fix.distance(from: previous)
         let inferred = distance / dt
         // Accumulate small steps against the last accepted point, but never join a GPS jump.
-        if inferred > 45 {
-            anchor = fix
-            metersPerSecond = 0
-            return TrackStep(location: fix, startsSegment: true)
-        }
+        guard inferred <= 45 else { return nil }
+        lastFixTime = fix.timestamp
         guard distance >= max(3, min(fix.horizontalAccuracy, previous.horizontalAccuracy) / 2) else {
             metersPerSecond = max(0, fix.speed)
             return nil

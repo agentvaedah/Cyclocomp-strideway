@@ -101,14 +101,15 @@ final class RideJournalTests: XCTestCase {
         XCTAssertEqual(journal.ride?.moving, 0)
     }
 
-    func testGPSLossAndJumpsStartNewSegmentsWithoutDistance() throws {
+    func testGPSLossStartsNewSegmentAndOutlierNeverBecomesAnchor() throws {
         let journal = try store()
         try journal.begin(at: origin, clock: clock)
         try append(1, 106.82, to: journal)
         try append(2, 106.820001, to: journal)
         try append(32, 107, to: journal)
         try append(33, 108, to: journal)
-        XCTAssertEqual(journal.path.map(\.coordinates.count), [1, 1, 1])
+        try append(34, 108.0001, to: journal)
+        XCTAssertEqual(journal.path.map(\.coordinates.count), [1, 1])
         XCTAssertEqual(journal.ride?.meters, 0)
         XCTAssertEqual(journal.ride?.moving, 0)
     }
