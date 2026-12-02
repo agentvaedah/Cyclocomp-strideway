@@ -68,19 +68,20 @@ struct CourseDetail: View {
             if let error { Text(error).foregroundStyle(.secondary) }
         }
         .navigationTitle(course.name).navigationBarTitleDisplayMode(.inline)
-        .task {
+        .task(id: course.geometry) {
             do {
                 let data = course.geometry
                 let loaded = try await Task.detached { () -> (RouteShape, RouteStats, [TrackSegment]) in
                     let route = try JSONDecoder().decode(RouteShape.self, from: data)
                     return (route, RouteStats(route.samples), route.sections)
                 }.value
+                guard !Task.isCancelled else { return }
                 (shape, stats, sections) = loaded
             } catch { self.error = "Gagal membaca lintasan tersimpan." }
         }
         .sheet(isPresented: $editingBudget) { BudgetEditor(course: course) }
         .sheet(isPresented: $editingStops) {
-            if let shape { PlannerView(initial: shape) }
+            if let shape { PlannerView(initial: shape, editing: course) }
         }
     }
     private func select(_ shape: RouteShape) {

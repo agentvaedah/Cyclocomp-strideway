@@ -18,7 +18,10 @@ struct PlannerView: View {
     @State private var request: Task<Void, Never>?
     @State private var error: String?
 
-    init(initial: RouteShape? = nil) {
+    let editing: SavedCourse?
+
+    init(initial: RouteShape? = nil, editing: SavedCourse? = nil) {
+        self.editing = editing
         _sport = State(initialValue: initial?.sport ?? .ride)
         _stops = State(initialValue: initial?.stops ?? [])
         _name = State(initialValue: initial?.name ?? "")
@@ -165,8 +168,17 @@ struct PlannerView: View {
         guard var shape = route else { return }
         shape.name = String(name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(160))
         do {
-            let course = try SavedCourse(shape: shape)
-            try context.transaction { context.insert(course) }
+            try context.transaction {
+                if let editing, let stats {
+                    editing.geometry = try JSONEncoder().encode(shape)
+                    editing.name = shape.name
+                    editing.sportRaw = shape.sport.rawValue
+                    editing.meters = stats.meters
+                    editing.ascent = stats.ascent
+                } else {
+                    context.insert(try SavedCourse(shape: shape))
+                }
+            }
             dismiss()
         } catch { self.error = "Rute gagal disimpan ke perangkat." }
     }
