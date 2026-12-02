@@ -58,6 +58,10 @@ struct TurnGuidance {
             return RouteTurn(index: i, words: abs(delta) >= 160 ? "Putar balik" : action + direction)
         }
     }
+    func needsNewRoute(at time: Date) -> Bool {
+        offRoute && farSince.map { time.timeIntervalSince($0) >= 15 } == true
+    }
+
     mutating func resetFix() { farSince = nil; offRoute = false }
     func next(at progress: Double) -> Cue? {
         var lower = 0, upper = cues.count

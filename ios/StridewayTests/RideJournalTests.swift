@@ -27,6 +27,35 @@ final class RideJournalTests: XCTestCase {
                            clock: clock.advanced(by: .seconds(seconds)))
     }
 
+    func testSustainedOffRouteReplacesOnlySessionNavigation() throws {
+        let journal = try store()
+        let course = RouteShape(name: "Event", sport: .ride, samples: [
+            GeoSample(latitude:-6.175,longitude:106.80), GeoSample(latitude:-6.175,longitude:106.81)
+        ],stops:[],source:"GPX")
+        let budget = EventBudget(limitMinutes:60, stopMinutes:5, speedKMH:18)
+        let workout = Workout.build(kind:2,sport:.ride,level:1,progression:0)
+        try journal.configure(.init(sport:.ride,route:course,budget:budget,workout:workout))
+        try journal.begin(at:origin,clock:clock)
+        try append(1,106.82,to:journal)
+        try append(6,106.82,to:journal)
+        XCTAssertEqual(journal.guidance?.offRoute,true)
+        XCTAssertEqual(journal.guidance?.needsNewRoute(at:origin.addingTimeInterval(15)),false)
+        try append(16,106.82,to:journal)
+        XCTAssertEqual(journal.guidance?.needsNewRoute(at:origin.addingTimeInterval(16)),true)
+        let id = journal.ride?.id
+        var new = course
+        new.name = "BRouter"; new.samples[0].longitude = 106.82
+        try journal.reroute(new)
+        XCTAssertEqual(journal.ride?.meters,0)
+        XCTAssertEqual(journal.ride?.pointCount,1)
+        let recovered = try RideJournal(container:journal.container)
+        XCTAssertEqual(recovered.ride?.id,id)
+        XCTAssertEqual(recovered.plan.route?.name,"Event")
+        XCTAssertEqual(recovered.plan.route?.samples,new.samples)
+        XCTAssertEqual(recovered.plan.budget,budget)
+        XCTAssertEqual(recovered.plan.workout?.id,workout.id)
+    }
+
     func testAverageSpeedUsesMovingTimeLikeAndroid() {
         let ride = Ride(started: origin)
         ride.elapsed = 3600

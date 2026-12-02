@@ -102,6 +102,7 @@ final class RideJournal {
     private(set) var planRevision = UUID()
     private(set) var guidance: TurnGuidance?
     private(set) var announcement: String?
+    private(set) var navigationFix: CLLocation?
     private(set) var matcher: RouteMatcher?
     private(set) var plannedPath: [TrackSegment] = []
     private var filter = TrackFilter()
@@ -125,11 +126,26 @@ final class RideJournal {
 
     func configure(_ next: SessionPlan, restoring: Bool = false) throws {
         guard restoring || ride == nil else { throw StrideError("Simpan sesi yang sedang berjalan sebelum mengganti pilihan.") }
+        navigationFix = nil
         plan = next
         plannedPath = next.route?.sections ?? []
         planRevision = UUID()
         guidance = next.route.map(TurnGuidance.init)
         matcher = next.route.map { RouteMatcher($0.samples) }
+    }
+
+    func reroute(_ route: RouteShape) throws {
+        guard isRecording, let ride, let previous = plan.route else { return }
+        var next = plan, replacement = route
+        replacement.name = previous.name
+        next.route = replacement
+        let data = try JSONEncoder().encode(next)
+        try context.transaction {
+            ride.planData = data
+            ride.alongRoute = 0
+            ride.awayFromRoute = nil
+        }
+        try configure(next, restoring: true)
     }
 
     func samples(for ride: Ride) throws -> [GeoSample] {
@@ -201,6 +217,7 @@ final class RideJournal {
         for fix in locations {
             guard let step = filter.accept(fix, since: wallStart, receivedAt: now) else { continue }
             if let match = matcher?.match(fix.coordinate, near: ride.alongRoute, traveled: step.meters) {
+                navigationFix = fix
                 ride.awayFromRoute = match.away
                 if match.away <= 50 { ride.alongRoute = match.along }
                 if step.startsSegment { guidance?.resetFix() }

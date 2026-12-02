@@ -62,6 +62,7 @@ struct RecordingView: View {
                                 }
                                 Text("Sisa rute · \(RideFormat.km(max(0, matcher.total - progress)))")
                             }
+                            if let message = recorder.routeStatus { Text(message).font(BrandFont.body) }
                             if let budget = journal.plan.budget {
                                 let time = journal.ride.map { max(0, timeline.date.timeIntervalSince($0.started)) } ?? 0
                                 let remaining = Double(budget.limitMinutes * 60) - time

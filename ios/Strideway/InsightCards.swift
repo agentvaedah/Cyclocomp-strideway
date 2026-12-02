@@ -50,6 +50,7 @@ struct InsightCarousel: View {
     let rides: [Ride]
     @Query private var parts: [BikePart]
     @State private var page: String? = "Snapshot"
+    @AppStorage("athlete.weeklyKM") private var weeklyGoal = 75
     @State private var month = Date()
     private let pages = ["Snapshot", "Progres", "Sepeda", "Kalender", "Analisis HR", "Streak"]
     private let c = ActivityInsights.calendar
@@ -134,6 +135,10 @@ struct InsightCarousel: View {
             HStack {
                 BrandMetric(label: "Jarak", value: RideFormat.number(week.reduce(0) { $0 + $1.meters } / 1000), unit: "km")
                 BrandMetric(label: "Waktu", value: RideFormat.duration(week.reduce(0) { $0 + $1.moving }))
+            }
+            let km = week.reduce(0) { $0 + $1.meters }/1000
+            ProgressView(value: min(km,Double(weeklyGoal)), total: Double(weeklyGoal)) {
+                Text("Target mingguan · " + RideFormat.number(km) + " / " + String(weeklyGoal) + " km").font(BrandFont.label)
             }
             Text("Minggu lalu · \(RideFormat.km(previous.reduce(0) { $0 + $1.meters })) · \(previous.count) aktivitas").font(BrandFont.label)
             Chart(buckets) { b in

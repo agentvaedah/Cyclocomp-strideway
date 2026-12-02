@@ -4,9 +4,13 @@ import SwiftUI
 
 struct ElevationChart: View {
     let stats: RouteStats
+    var compact = false
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Label("Profil elevasi", systemImage: "mountain.2").font(.headline)
+            if !compact { Label("Profil elevasi", systemImage: "mountain.2").font(.headline) }
+            else if let low = stats.elevation.map(\.height).min(), let high = stats.elevation.map(\.height).max() {
+                Text(RideFormat.number(low,digits:0) + " – " + RideFormat.number(high,digits:0) + " m").font(BrandFont.label)
+            }
             if stats.elevation.count >= 2 {
                 Chart(displaySamples) { sample in
                     LineMark(x: .value("Jarak (km)", sample.kilometers),
@@ -14,9 +18,15 @@ struct ElevationChart: View {
                              series: .value("Segmen", String(sample.section)))
                         .foregroundStyle(Color.signal)
                 }
-                .chartXAxisLabel("Jarak (km)").chartYAxisLabel("Elevasi (m)")
-                .frame(height: 145)
+                .chartXAxis(compact ? .hidden : .automatic)
+                .chartYAxis(compact ? .hidden : .automatic)
+                .chartXAxisLabel(alignment: .center, spacing: compact ? 0 : nil) { if !compact { Text("Jarak (km)") } }
+                .chartYAxisLabel { if !compact { Text("Elevasi (m)") } }
+                .frame(height: compact ? 64 : 145)
                 .accessibilityLabel("Grafik elevasi sepanjang rute. Total naik \(RideFormat.ascent(stats.ascent)).")
+                if compact {
+                    HStack { Text("0,00 km"); Spacer(); Text(RideFormat.km(stats.meters)) }.font(BrandFont.label)
+                }
             } else {
                 Text("Tidak cukup sampel elevasi pada lintasan ini.").foregroundStyle(.secondary)
             }

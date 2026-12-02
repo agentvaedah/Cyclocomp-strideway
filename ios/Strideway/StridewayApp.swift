@@ -99,6 +99,13 @@ enum RideFormat {
         value.formatted(.number.locale(Locale(identifier: "id_ID")).precision(.fractionLength(digits)))
     }
 
+    static func words(_ seconds: Double) -> String {
+        if seconds > 0 && seconds < 1 { return "<1 dtk" }
+        let total = Int(max(0,seconds))
+        let parts = [(total/3600,"jam"), (total/60%60,"mnt"), (total%60,"dtk")].filter { $0.0 > 0 }
+        return parts.isEmpty ? "0 dtk" : parts.map { String($0.0) + " " + $0.1 }.joined(separator: " ")
+    }
+
     static func duration(_ seconds: TimeInterval) -> String {
         let value = Int(max(0, seconds))
         if value >= 3600 { return String(format: "%d:%02d:%02d", value / 3600, value / 60 % 60, value % 60) }

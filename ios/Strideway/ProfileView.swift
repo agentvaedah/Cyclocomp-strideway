@@ -80,6 +80,7 @@ private struct AthleteSettings: View {
     @AppStorage("athlete.bike") private var bike = ""
     @AppStorage("athlete.weeklyKM") private var goal = 75
     @AppStorage("athlete.defaultSport") private var sport = Sport.ride.rawValue
+    @AppStorage("record.autoReroute") private var autoReroute = false
     @AppStorage("record.voice") private var voice = false
     @AppStorage("record.autoLock") private var lock = false
     @AppStorage("appearance.theme") private var theme = AppTheme.system
@@ -107,7 +108,12 @@ private struct AthleteSettings: View {
             NavigationLink("Privacy Zone") { PrivacySettings() }
             NavigationLink("Perangkat Bluetooth") { DeviceSettings() }
             NavigationLink("Tes FTP dan zona HR/daya") { ZoneSettings() }
-            Section("Rekam") { Toggle("Kunci sentuhan saat mulai", isOn: $lock); Toggle("Suara belokan dan interval", isOn: $voice) }
+            Section("Rekam") {
+                Toggle("Kunci sentuhan saat mulai", isOn: $lock)
+                Toggle("Suara belokan dan interval", isOn: $voice)
+                Toggle("Hitung ulang rute otomatis", isOn: $autoReroute)
+                Text("Saat aktif, setelah peringatan keluar jalur selama 10 detik, Strideway mengirim posisi dan tujuan ke BRouter untuk mencari jalan kembali ke tujuan.").font(.footnote)
+            }
             Section("AI Coach") { Button("Kunci dan model OpenRouter") { keySettings = true } }
         }
         .navigationTitle("Pengaturan")

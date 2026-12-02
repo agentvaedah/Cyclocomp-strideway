@@ -18,7 +18,6 @@ struct HomeView: View {
     @Environment(AppNav.self) private var nav
     @AppStorage("home.eventID") private var eventID = ""
     @AppStorage("athlete.name") private var athlete = ""
-    @AppStorage("athlete.weeklyKM") private var weeklyGoal = 75
     @State private var budgetSheet: SavedCourse?
     @State private var error: String?
 
@@ -61,14 +60,9 @@ struct HomeView: View {
                             BrandMetric(label: "NAIK", value: gain.count == week.count ? RideFormat.number(gain.reduce(0,+), digits: 0) : "—", unit: "m")
                             BrandMetric(label: "AKTIVITAS", value: String(week.count))
                         }
-                        ProgressView(value: min(weeklyKM, Double(weeklyGoal)), total: Double(weeklyGoal)) {
-                            Text("Target mingguan · " + RideFormat.number(weeklyKM) + " / " + String(weeklyGoal) + " km")
-                                .font(BrandFont.label)
-                        }
                     }.strideCard()
                     eventCard
                     trainingCard
-                    Button { nav.coach = true } label: { Label("AI Coach", systemImage: "message") }.strideCard()
                     InsightCarousel(rides: rides)
                     MonthlyChallenges(rides: rides)
                     Text("Aktivitas").font(BrandFont.heading)
@@ -118,10 +112,18 @@ struct HomeView: View {
                 Text(event.name).font(BrandFont.heading)
                 if let eventStats {
                     Text(RideFormat.km(eventStats.meters) + " · naik " + RideFormat.ascent(eventStats.ascent)).font(BrandFont.label)
-                    if eventStats.elevation.count >= 2 { ElevationChart(stats: eventStats) }
-                    BudgetSummary(budget: event.budget, meters: eventStats.meters)
+                    if eventStats.elevation.count >= 2 { ElevationChart(stats: eventStats, compact: true) }
+                    Divider()
+                    if let budget = event.budget {
+                        let estimate = budget.estimate(meters: eventStats.meters)
+                        let margin = Double(budget.limitMinutes * 60) - estimate
+                        Text("Estimasi finis " + RideFormat.words(estimate) + " setelah start").font(BrandFont.heading)
+                        Text(margin == 0 ? "Tepat di batas waktu" : (margin > 0 ? "Cadangan " : "Lewat batas ") + RideFormat.words(abs(margin)))
+                            .foregroundStyle(margin < 0 ? Color.red : margin > 0 ? Color.green : Color.brandText)
+                        Text(RideFormat.number(budget.speedKMH) + " km/j bergerak · " + String(budget.stopMinutes) + " menit berhenti")
+                            .font(BrandFont.body).foregroundStyle(Color.muted)
+                    } else { Text("Atur batas waktu, kecepatan, dan jeda untuk melihat estimasi finis.").foregroundStyle(Color.muted) }
                 }
-                Divider()
                 ViewThatFits(in: .horizontal) {
                     HStack { eventActions(event) }
                     VStack(alignment: .leading) { eventActions(event) }
@@ -148,7 +150,7 @@ struct HomeView: View {
     }
 
     @ViewBuilder private func eventActions(_ event: SavedCourse) -> some View {
-        Button("Atur target dan COT") { budgetSheet = event }.buttonStyle(.bordered)
+        Button(event.budget.map { String(format: "COT finis · %d:%02d", $0.limitMinutes/60, $0.limitMinutes%60) } ?? "Atur COT finis") { budgetSheet = event }
         Button("Ganti rute") { selectingEvent = true }
     }
 
@@ -167,19 +169,10 @@ struct HomeView: View {
                 Text(RideFormat.number(daily.reduce(0,+), digits: 0)).font(BrandFont.figure)
                 Text("TRIMP").font(BrandFont.label).foregroundStyle(Color.signal)
             }
-            if let last = fit.last, !rides.isEmpty {
-                HStack {
-                    BrandMetric(label: "Fitness", value: RideFormat.number(last.fitness))
-                    BrandMetric(label: "Fatigue", value: RideFormat.number(last.fatigue))
-                    BrandMetric(label: "Form", value: RideFormat.number(last.form))
-                }
-                Chart(fit) { day in
-                    LineMark(x: .value("Hari",day.day), y: .value("Nilai",day.fitness)).foregroundStyle(by: .value("Seri","Fitness"))
-                    LineMark(x: .value("Hari",day.day), y: .value("Nilai",day.fatigue)).foregroundStyle(by: .value("Seri","Fatigue"))
-                    LineMark(x: .value("Hari",day.day), y: .value("Nilai",day.form)).foregroundStyle(by: .value("Seri","Form"))
-                }.frame(height: 120).accessibilityLabel("Beban latihan dalam 42 hari terakhir")
-            }
-            Text("Estimasi saat data HR tidak tersedia").font(BrandFont.label).foregroundStyle(Color.muted)
+            let lastMonday = c.date(byAdding: .day, value: -7, to: monday)!
+            let previous = fit.filter { $0.day >= lastMonday && $0.day < monday }.reduce(0) { $0 + $1.load }
+            Text(previous > 0 ? "Minggu lalu " + RideFormat.number(previous,digits:0) + " · " + RideFormat.number(daily.reduce(0,+) / previous * 100,digits:0) + "% dari minggu lalu" : "Minggu lalu belum ada latihan tercatat")
+                .font(BrandFont.body).foregroundStyle(Color.muted)
             HStack {
                 ForEach(days.indices, id: \.self) { i in
                     VStack {
@@ -207,6 +200,21 @@ struct HomeView: View {
                 }
             } else { Text("Belum ada sesi terjadwal hari ini.").foregroundStyle(Color.muted) }
             Button("Buka Latihan") { nav.tab = .training }
+            if let last = fit.last, !rides.isEmpty {
+                DisclosureGroup("Fitness, fatigue dan form") {
+                    HStack {
+                        BrandMetric(label: "Fitness", value: RideFormat.number(last.fitness))
+                        BrandMetric(label: "Fatigue", value: RideFormat.number(last.fatigue))
+                        BrandMetric(label: "Form", value: RideFormat.number(last.form))
+                    }
+                    Chart(fit) { day in
+                        LineMark(x: .value("Hari",day.day), y: .value("Nilai",day.fitness)).foregroundStyle(by: .value("Seri","Fitness"))
+                        LineMark(x: .value("Hari",day.day), y: .value("Nilai",day.fatigue)).foregroundStyle(by: .value("Seri","Fatigue"))
+                        LineMark(x: .value("Hari",day.day), y: .value("Nilai",day.form)).foregroundStyle(by: .value("Seri","Form"))
+                    }.frame(height: 120).accessibilityLabel("Beban latihan dalam 42 hari terakhir")
+                    Text("Estimasi saat data HR tidak tersedia").font(BrandFont.label).foregroundStyle(Color.muted)
+                }
+            }
         }.strideCard()
     }
     private func prepare(_ event: SavedCourse) {

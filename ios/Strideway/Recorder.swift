@@ -8,6 +8,9 @@ final class Recorder: NSObject, @preconcurrency CLLocationManagerDelegate {
     let sensors = CyclingSensors()
     private let speech = AVSpeechSynthesizer()
     private var lastInterval: Int?
+    private var rerouting: Task<Void,Never>?
+    private var retryRoutingAfter = Date.distantPast
+    private(set) var routeStatus: String?
     private let manager = CLLocationManager()
     private var timer: Timer?
     private(set) var waitingForPermission = false
@@ -56,6 +59,7 @@ final class Recorder: NSObject, @preconcurrency CLLocationManagerDelegate {
     }
 
     private func stopUpdates() {
+        cancelReroute()
         timer?.invalidate()
         timer = nil
         speech.stopSpeaking(at: .immediate)
@@ -142,6 +146,42 @@ final class Recorder: NSObject, @preconcurrency CLLocationManagerDelegate {
         guard persist({ try journal.append(locations, sensors: sensors) }) else { return }
         if before != journal.ride?.pointCount { notice = nil }
         if let words = journal.announcement { say(words) }
+        updateReroute()
+    }
+
+    private func cancelReroute() {
+        rerouting?.cancel()
+        rerouting = nil
+        routeStatus = nil
+        retryRoutingAfter = .distantPast
+    }
+
+    private func updateReroute() {
+        guard UserDefaults.standard.bool(forKey: "record.autoReroute"),
+              let fix = journal.navigationFix, let destination = journal.plan.route?.samples.last,
+              journal.guidance?.needsNewRoute(at: fix.timestamp) == true else {
+            cancelReroute()
+            return
+        }
+        guard rerouting == nil, Date.now >= retryRoutingAfter, Date.now.timeIntervalSince(fix.timestamp) <= 15 else { return }
+        let start = GeoSample(latitude: fix.coordinate.latitude, longitude: fix.coordinate.longitude)
+        let sport = journal.plan.sport, revision = journal.planRevision
+        routeStatus = "Menghitung ulang rute…"
+        rerouting = Task {
+            defer { if !Task.isCancelled { rerouting = nil } }
+            do {
+                let route = try await RoadRouter().calculate(stops: [start,destination], sport: sport, alternative: 0)
+                try Task.checkCancellation()
+                guard UserDefaults.standard.bool(forKey: "record.autoReroute"), journal.isRecording,
+                      journal.planRevision == revision, journal.guidance?.offRoute == true else { routeStatus = nil; return }
+                if persist({ try journal.reroute(route) }) { routeStatus = nil; say("Rute baru ke tujuan tersedia.") }
+            } catch {
+                if !Task.isCancelled {
+                    routeStatus = "Rute baru belum tersedia. Percobaan berikutnya dalam satu menit."
+                    retryRoutingAfter = .now.addingTimeInterval(60)
+                }
+            }
+        }
     }
 
     private func say(_ words: String) {
