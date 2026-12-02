@@ -1,4 +1,5 @@
 import MapLibre
+import MapKit
 import SwiftUI
 
 struct MapFocus {
@@ -22,6 +23,7 @@ struct ExploreMap: UIViewRepresentable {
     let onTap: (CLLocationCoordinate2D) -> Void
     let onMove: (CLLocationCoordinate2D) -> Void
     let onError: (String) -> Void
+    var onViewportChange: ((MKCoordinateRegion) -> Void)?
 
     func makeCoordinator() -> Coordinator { Coordinator(parent: self) }
     func makeUIView(context: Context) -> MLNMapView {
@@ -128,7 +130,18 @@ struct ExploreMap: UIViewRepresentable {
             parent.onTap(map.convert(sender.location(in: map), toCoordinateFrom: map))
         }
         func mapView(_ map: MLNMapView, regionDidChangeAnimated animated: Bool) {
-            DispatchQueue.main.async { [weak self] in self?.parent.onMove(map.centerCoordinate) }
+            DispatchQueue.main.async { [weak self] in
+                guard let self else { return }
+                let center = map.centerCoordinate
+                self.parent.onMove(center)
+                if let changed = self.parent.onViewportChange {
+                    let bounds = map.visibleCoordinateBounds
+                    let width = bounds.ne.longitude - bounds.sw.longitude
+                    changed(MKCoordinateRegion(center: center, span: .init(
+                        latitudeDelta: min(180, abs(bounds.ne.latitude - bounds.sw.latitude)),
+                        longitudeDelta: min(360, width < 0 ? width + 360 : width))))
+                }
+            }
         }
         func mapView(_ map: MLNMapView, didFinishLoading style: MLNStyle) { layers(style) }
         func mapViewDidFailLoadingMap(_ map: MLNMapView, withError error: Error) {
@@ -201,6 +214,7 @@ struct RouteTileMap: View {
     var follow = false
     var showLatest = false
     var onTap: (CLLocationCoordinate2D) -> Void = { _ in }
+    var onViewportChange: ((MKCoordinateRegion) -> Void)?
     @State private var revision = UUID()
     @State private var focus: MapFocus?
     @State private var error: String?
@@ -208,7 +222,8 @@ struct RouteTileMap: View {
     var body: some View {
         ExploreMap(base: base, pitched: false, cycleLanes: false, showPOI: false,
                    geometry: segments, planned: planned, markers: pins, compact: true,
-                   revision: revision, focus: focus, onTap: onTap, onMove: { _ in }, onError: { error = $0 })
+                   revision: revision, focus: focus, onTap: onTap, onMove: { _ in }, onError: { error = $0 },
+                   onViewportChange: onViewportChange)
             .accessibilityLabel("Peta lintasan")
             .onAppear { refresh() }
             .onChange(of: segments) { refresh() }

@@ -53,7 +53,8 @@ struct PlannerView: View {
                 Section {
                     Group {
                         if base.mapboxStyle != nil, access.token != nil {
-                            RouteTileMap(base: base, segments: route?.sections ?? [], stops: stops, onTap: append)
+                            RouteTileMap(base: base, segments: route?.sections ?? [], stops: stops, onTap: append,
+                                         onViewportChange: { position = .region($0) })
                         } else {
                             waypointMap
                         }
