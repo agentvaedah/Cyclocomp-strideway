@@ -202,12 +202,14 @@ final class RideJournal {
     func visibleSamples(for ride: Ride, zone: Data) throws -> [GeoSample] {
         guard ride.hideMap != true else { return [] }
         var points = try samples(for: ride)
+        points = PrivacyZone.decode(zone)?.trim(points) ?? points
+        // As on Android, the extra metres are hidden beyond what the Privacy Zone already removed.
         if ride.hidesTrack {
             let along = RouteStats(points).cumulative, total = along.last ?? 0
             let from = Double(ride.hideStart ?? 0), to = total - Double(ride.hideEnd ?? 0)
             points = zip(points, along).filter { $0.1 >= from && $0.1 <= to }.map(\.0)
         }
-        return PrivacyZone.decode(zone)?.trim(points) ?? points
+        return points
     }
 
     func visiblePath(for ride: Ride, zone: Data) throws -> [TrackSegment] {
