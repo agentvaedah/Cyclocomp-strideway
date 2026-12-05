@@ -201,10 +201,11 @@ struct RecordingView: View {
             TimelineView(.periodic(from: .now, by: 1)) { tick in
                 VStack(spacing: 6) {
                     if let profile {
-                        let along = journal.guidance?.offRoute == true ? nil : journal.ride?.alongRoute
-                        ElevationStrip(profile: profile, progress: along).frame(height: 54)
+                        // Off route the marker is hidden, while the text keeps the last matched position.
+                        let matched = journal.ride?.alongRoute
+                        ElevationStrip(profile: profile, progress: journal.guidance?.offRoute == true ? nil : matched).frame(height: 54)
                         HStack {
-                            Text(Self.climb(profile, from: along ?? 0))
+                            Text(Self.climb(profile, from: matched ?? 0))
                             Spacer()
                             Text(RideFormat.km(profile.total))
                         }.font(.caption2.weight(.semibold)).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.7)
