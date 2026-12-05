@@ -1,0 +1,49 @@
+{
+  "version": 8,
+  "sources": {
+    "imagery": {
+      "type": "raster",
+      "tiles": [
+        "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
+      ],
+      "tileSize": 256,
+      "attribution": "Imagery \u00a9 Esri, Maxar, Earthstar Geographics",
+      "maxzoom": 19
+    },
+    "roads": {
+      "type": "raster",
+      "tiles": [
+        "https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}"
+      ],
+      "tileSize": 256,
+      "attribution": "\u00a9 Esri",
+      "maxzoom": 19
+    },
+    "labels": {
+      "type": "raster",
+      "tiles": [
+        "https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}"
+      ],
+      "tileSize": 256,
+      "attribution": "\u00a9 Esri",
+      "maxzoom": 19
+    }
+  },
+  "layers": [
+    {
+      "id": "imagery",
+      "type": "raster",
+      "source": "imagery"
+    },
+    {
+      "id": "roads",
+      "type": "raster",
+      "source": "roads"
+    },
+    {
+      "id": "labels",
+      "type": "raster",
+      "source": "labels"
+    }
+  ]
+}

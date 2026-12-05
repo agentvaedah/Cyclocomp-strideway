@@ -1,0 +1,59 @@
+name: iOS
+
+on:
+  pull_request:
+    paths: ['ios/**', '.github/workflows/ios.yml']
+  push:
+    branches: [main]
+    paths: ['ios/**', '.github/workflows/ios.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ios:
+    name: iPhone Simulator tests and unsigned device build
+    runs-on: macos-26
+    timeout-minutes: 35
+    defaults:
+      run:
+        working-directory: ios
+    steps:
+      - uses: actions/checkout@v4
+      - name: Select an iPhone supported by Xcode
+        run: |
+          xcodebuild -version
+          select_runtime() {
+            xcrun simctl list runtimes -j | jq -r --arg sdk "$(xcrun --sdk iphonesimulator --show-sdk-version)" '
+              [.runtimes[] | select(.isAvailable and (.identifier | contains("SimRuntime.iOS-")))
+               | select((.version | split(".") | map(tonumber)) <= ($sdk | split(".") | map(tonumber)))]
+              | sort_by(.version | split(".") | map(tonumber)) | last // empty
+              | [.identifier, (.supportedDeviceTypes[] | select(.name | startswith("iPhone")) | .identifier)]
+              | .[0:2] | @tsv'
+          }
+          runtime=$(select_runtime)
+          if [ -z "$runtime" ]; then
+            xcodebuild -downloadPlatform iOS
+            runtime=$(select_runtime)
+          fi
+          read -r runtime_id device_type <<< "$runtime"
+          DEVICE_ID=$(xcrun simctl create "Strideway CI" "$device_type" "$runtime_id")
+          xcrun simctl bootstatus "$DEVICE_ID" -b
+          echo "DEVICE_ID=$DEVICE_ID" >> "$GITHUB_ENV"
+      - name: Test on iPhone Simulator
+        run: |
+          xcodebuild -project Strideway.xcodeproj -scheme Strideway \
+            -destination "platform=iOS Simulator,id=$DEVICE_ID" -parallel-testing-enabled NO \
+            -resultBundlePath "$RUNNER_TEMP/Strideway.xcresult" test
+      - name: Compile Release for iPhone
+        run: |
+          xcodebuild -project Strideway.xcodeproj -scheme Strideway -configuration Release \
+            -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO build
+      - name: Preserve test diagnostics on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: strideway-ios-xctest
+          path: ${{ runner.temp }}/Strideway.xcresult
+          retention-days: 7
