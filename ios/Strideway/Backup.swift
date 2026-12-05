@@ -257,7 +257,7 @@ extension RideJournal {
                                                                pavedFraction: r.pavedFraction, turns: r.turns), budget: cutoff?.isValid == true ? cutoff : nil)
                 course.created = date(r.createdMs)
                 // An iPhone route keeps the totals it was saved with instead of ones recomputed from its points.
-                if r.planner != nil { course.meters = r.distanceM; course.ascent = r.ascentM }
+                if r.planner != nil { course.meters = r.distanceM; course.ascent = r.ascentM ?? course.ascent }
                 context.insert(course)
             }
             let events = Dictionary(grouping: file.componentEvents ?? [], by: \.componentId)
