@@ -5,6 +5,8 @@ import SwiftUI
 struct MapFocus {
     let id = UUID()
     let points: [CLLocationCoordinate2D]
+    /// Follow mode recentres without undoing the rider's zoom.
+    var keepZoom = false
 }
 
 /// The Android base styles, attribution and third-party map layers use the same MapLibre renderer.
@@ -18,6 +20,8 @@ struct ExploreMap: UIViewRepresentable {
     var planned: [TrackSegment] = []
     var markers: [CLLocationCoordinate2D] = []
     var compact = false
+    var rider: CLLocationCoordinate2D?
+    var onGesture: (() -> Void)?
     let revision: UUID
     let focus: MapFocus?
     let onTap: (CLLocationCoordinate2D) -> Void
@@ -101,11 +105,22 @@ struct ExploreMap: UIViewRepresentable {
                 let line = MLNPolyline(coordinates: segment.coordinates, count: UInt(segment.coordinates.count))
                 map.addAnnotation(line)
             }
+            c.dot = nil
         }
+        if let rider {
+            if let dot = c.dot { dot.coordinate = rider } else {
+                let dot = MLNPointAnnotation()
+                dot.coordinate = rider
+                dot.title = Coordinator.riderTitle
+                map.addAnnotation(dot)
+                c.dot = dot
+            }
+        } else if let dot = c.dot { map.removeAnnotation(dot); c.dot = nil }
         if let focus, c.focus != focus.id, let first = focus.points.first {
             c.focus = focus.id
             if focus.points.count == 1 {
-                map.setCenter(first, zoomLevel: 15, animated: true)
+                if focus.keepZoom && map.zoomLevel >= 13 { map.setCenter(first, animated: true) }
+                else { map.setCenter(first, zoomLevel: focus.keepZoom ? 16 : 15, animated: true) }
             } else {
                 map.setVisibleCoordinates(focus.points, count: UInt(focus.points.count),
                                           edgePadding: compact ? .init(top: 24, left: 20, bottom: 30, right: 20)
@@ -122,6 +137,29 @@ struct ExploreMap: UIViewRepresentable {
         var parent: ExploreMap
         var focus, revision: UUID?
         var pitch: Bool?
+        static let riderTitle = "Posisi sekarang"
+        var dot: MLNPointAnnotation?
+        func mapView(_ map: MLNMapView, viewFor annotation: MLNAnnotation) -> MLNAnnotationView? {
+            guard (annotation.title ?? nil) == Self.riderTitle else { return nil }
+            if let view = map.dequeueReusableAnnotationView(withIdentifier: "rider") { return view }
+            let view = MLNAnnotationView(reuseIdentifier: "rider")
+            view.frame = CGRect(x: 0, y: 0, width: 26, height: 26)
+            view.backgroundColor = UIColor(Color.signal)
+            view.layer.cornerRadius = 13
+            view.layer.borderColor = UIColor.white.cgColor
+            view.layer.borderWidth = 4
+            view.layer.shadowOpacity = 0.35
+            view.layer.shadowRadius = 4
+            view.layer.shadowOffset = .zero
+            view.isAccessibilityElement = true
+            view.accessibilityLabel = Self.riderTitle
+            return view
+        }
+        func mapView(_ map: MLNMapView, regionWillChangeWith reason: MLNCameraChangeReason, animated: Bool) {
+            let gestures: MLNCameraChangeReason = [.gesturePan, .gesturePinch, .gestureRotate, .gestureZoomIn, .gestureZoomOut,
+                                                   .gestureOneFingerZoom, .gestureTilt]
+            if !reason.intersection(gestures).isEmpty { DispatchQueue.main.async { [weak self] in self?.parent.onGesture?() } }
+        }
         var lastLanes, lastPOI: Bool?
         init(parent: ExploreMap) { self.parent = parent }
 

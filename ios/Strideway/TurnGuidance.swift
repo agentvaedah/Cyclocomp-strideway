@@ -21,7 +21,16 @@ struct RouteTurn: Codable {
 }
 
 struct TurnGuidance {
-    struct Cue { let position: Double; let words: String }
+    struct Cue {
+        let position: Double; let words: String
+        var symbol: String {
+            if words.contains("Putar") { return "arrow.uturn.left" }
+            if words.contains("bundaran") { return "arrow.triangle.2.circlepath" }
+            let left = words.contains("kiri")
+            if words.hasPrefix("Belok") { return left ? "arrow.turn.up.left" : "arrow.turn.up.right" }
+            return left ? "arrow.up.left" : "arrow.up.right"
+        }
+    }
     let cues: [Cue]
     private var warnedAt: Date?
     var offRoute: Bool { warnedAt != nil }
@@ -64,6 +73,10 @@ struct TurnGuidance {
     }
 
     mutating func resetFix() { farSince = nil; warnedAt = nil }
+    func upcoming(at progress: Double) -> [Cue] {
+        guard let first = next(at: progress), let i = cues.firstIndex(where: { $0.position == first.position }) else { return [] }
+        return Array(cues[i...].prefix(2))
+    }
     func next(at progress: Double) -> Cue? {
         var lower = 0, upper = cues.count
         while lower < upper {

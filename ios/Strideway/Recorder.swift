@@ -18,7 +18,9 @@ final class Recorder: NSObject, @preconcurrency CLLocationManagerDelegate {
     private(set) var reducedAccuracy = false
     private(set) var recovered: Bool
     private(set) var storageFailed = false
-    private(set) var notice: String?
+    var notice: String?
+    /// Latest raw fix, shown as the rider's position even before a point is accepted into the track.
+    private(set) var position: CLLocationCoordinate2D?
 
     init(journal: RideJournal) {
         self.journal = journal
@@ -85,6 +87,20 @@ final class Recorder: NSObject, @preconcurrency CLLocationManagerDelegate {
         }
     }
 
+    func discard() {
+        stopUpdates()
+        if persist({ try journal.discard() }) {
+            recovered = false
+            position = nil
+            notice = "Rekaman dibuang."
+        }
+    }
+
+    func follow(_ route: RouteShape?, budget: EventBudget?) {
+        cancelReroute()
+        persist { try journal.follow(route, budget: budget) }
+    }
+
     func checkpoint() {
         guard journal.isRecording else { return }
         persist { try journal.checkpoint() }
@@ -142,6 +158,7 @@ final class Recorder: NSObject, @preconcurrency CLLocationManagerDelegate {
 
     func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
         guard journal.isRecording else { return }
+        if let fix = locations.last, fix.horizontalAccuracy >= 0 { position = fix.coordinate }
         let before = journal.ride?.pointCount
         guard persist({ try journal.append(locations, sensors: sensors) }) else { return }
         if before != journal.ride?.pointCount { notice = nil }

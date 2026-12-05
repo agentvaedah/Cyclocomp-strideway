@@ -154,6 +154,33 @@ final class RideJournal {
         try configure(next, restoring: true)
     }
 
+    /// Attaches, replaces or removes the followed route without interrupting the open session.
+    func follow(_ route: RouteShape?, budget: EventBudget?) throws {
+        guard let ride else { return }
+        var next = plan
+        next.route = route
+        next.budget = route == nil ? nil : budget
+        let data = try JSONEncoder().encode(next)
+        try context.transaction {
+            ride.planData = data
+            ride.alongRoute = nil
+            ride.awayFromRoute = nil
+        }
+        try configure(next, restoring: true)
+    }
+
+    func discard() throws {
+        guard let ride else { return }
+        stopClock()
+        let id = ride.id
+        try context.delete(model: TrackPoint.self, where: #Predicate { $0.rideID == id })
+        context.delete(ride)
+        try context.save()
+        self.ride = nil
+        path = []
+        try configure(SessionPlan(sport: plan.sport))
+    }
+
     func samples(for ride: Ride) throws -> [GeoSample] {
         let id = ride.id
         let query = FetchDescriptor<TrackPoint>(predicate: #Predicate { $0.rideID == id },
