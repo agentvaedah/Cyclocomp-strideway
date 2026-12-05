@@ -30,6 +30,7 @@ final class BikeService {
     var kind: String
     var date: Date
     var part: BikePart?
+    var note: String?
     init(_ kind: BikeMaintenance, date: Date = .now) {
         self.kind = kind.rawValue
         self.date = date

@@ -23,6 +23,12 @@ final class Ride: Identifiable {
     var maxSpeed: Double?
     var heartRateTotal: Int?
     var heartRateSamples: Int?
+    var note: String?
+    /// Android per-activity map privacy, kept so a transferred activity stays hidden.
+    var hideStart: Int?
+    var hideEnd: Int?
+    var hideMap: Bool?
+    var hidesTrack: Bool { hideMap == true || (hideStart ?? 0) > 0 || (hideEnd ?? 0) > 0 }
     var averageHR: Double? {
         guard let total = heartRateTotal, let n = heartRateSamples, n > 0 else { return nil }
         return Double(total) / Double(n)
@@ -194,12 +200,18 @@ final class RideJournal {
     }
 
     func visibleSamples(for ride: Ride, zone: Data) throws -> [GeoSample] {
-        let points = try samples(for: ride)
+        guard ride.hideMap != true else { return [] }
+        var points = try samples(for: ride)
+        if ride.hidesTrack {
+            let along = RouteStats(points).cumulative, total = along.last ?? 0
+            let from = Double(ride.hideStart ?? 0), to = total - Double(ride.hideEnd ?? 0)
+            points = zip(points, along).filter { $0.1 >= from && $0.1 <= to }.map(\.0)
+        }
         return PrivacyZone.decode(zone)?.trim(points) ?? points
     }
 
     func visiblePath(for ride: Ride, zone: Data) throws -> [TrackSegment] {
-        if zone.isEmpty { return try path(for: ride) }
+        if zone.isEmpty && !ride.hidesTrack { return try path(for: ride) }
         return try RouteShape(name: "", sport: ride.sport, samples: visibleSamples(for: ride, zone: zone), stops: [], source: "").sections
     }
 

@@ -28,6 +28,7 @@ struct BackupFile: Codable {
         var trimp: Double? = 0, trimpEstimated: Bool? = false
         var polyline: String? = "", source: String? = "record", syncState: Int? = 0, description: String? = ""
         var hideStartM: Int? = 0, hideEndM: Int? = 0, hideMap: Bool? = false, effortsVersion: Int? = 0, statsVersion: Int? = 0
+        var workoutId: String?
     }
     struct Point: Codable {
         var id: Int64? = 0; var activityId: Int64, timeMs: Int64, lat: Double, lon: Double
@@ -39,6 +40,12 @@ struct BackupFile: Codable {
         var id: Int64, name: String, source: String, createdMs: Int64, distanceM: Double, elevationGainM: Double
         var polyline: String, prompt: String? = nil, eventCutoff: Cutoff?
         var sport: String?
+        // iPhone planner data; Android ignores these keys.
+        var stops: [GeoSample]?, turns: [RouteTurn]?, planner: String?, pavedFraction: Double?
+    }
+    /// Android data the iPhone has no screen for, returned unchanged in the next backup.
+    struct Kept: Codable {
+        var sensors: [Raw] = [], places: [Raw] = [], components: [Component] = [], events: [ComponentEvent] = []
     }
     struct RoutePoint: Codable { var id: Int64? = 0; var routeId: Int64, seq: Int, lat: Double, lon: Double, ele: Double? = nil, leg: Int? = nil }
     struct Component: Codable {
@@ -136,10 +143,8 @@ extension RideJournal {
         }
         file.wheelCircumferenceM = double("sensor.wheel", 2.105)
         file.weeklyKm = int("athlete.weeklyKM", 75)
-        if let kept = defaults.data(forKey: "backup.android"),
-           let raw = try? JSONDecoder().decode([String: [BackupFile.Raw]].self, from: kept) {
-            file.sensors = raw["sensors"] ?? []; file.places = raw["places"] ?? []
-        }
+        let kept = defaults.data(forKey: "backup.android").flatMap { try? JSONDecoder().decode(BackupFile.Kept.self, from: $0) }
+        file.sensors = kept?.sensors ?? []; file.places = kept?.places ?? []
 
         let rides = try context.fetch(FetchDescriptor<Ride>(predicate: #Predicate { $0.finished != nil }, sortBy: [SortDescriptor(\.started)]))
         for (index, ride) in rides.enumerated() {
@@ -151,7 +156,9 @@ extension RideJournal {
                 elevationGainM: ride.ascentMeters ?? 0, maxElevationM: heights.max() ?? 0,
                 avgHr: ride.averageHR.map { Int($0.rounded()) }, maxHr: track.compactMap(\.hr).max(),
                 avgSpeedKmh: ride.averageSpeedKMH, maxSpeedKmh: (ride.maxSpeed ?? 0) * 3.6,
-                polyline: Polyline.encode(Polyline.thin(track))))
+                polyline: Polyline.encode(Polyline.thin(track)), description: ride.note ?? "",
+                hideStartM: ride.hideStart ?? 0, hideEndM: ride.hideEnd ?? 0, hideMap: ride.hideMap ?? false,
+                workoutId: ride.workoutID?.uuidString))
             let first = track.first?.segment ?? 0
             var last = ms(ride.started)
             for (i, p) in track.enumerated() {
@@ -168,7 +175,8 @@ extension RideJournal {
             file.routes.append(.init(id: id, name: course.name, source: "import", createdMs: ms(course.created), distanceM: course.meters,
                                      elevationGainM: course.ascent ?? 0, polyline: Polyline.encode(Polyline.thin(shape.samples)),
                                      eventCutoff: course.budget.map { .init(limitMin: $0.limitMinutes, stopMin: $0.stopMinutes, speedKmh: $0.speedKMH) },
-                                     sport: shape.sport == .run ? "RUN" : "RIDE"))
+                                     sport: shape.sport == .run ? "RUN" : "RIDE", stops: shape.stops, turns: shape.turns,
+                                     planner: shape.source, pavedFraction: shape.pavedFraction))
             for (seq, p) in shape.samples.enumerated() {
                 file.routePoints.append(.init(id: Int64(file.routePoints.count + 1), routeId: id, seq: seq, lat: p.latitude,
                                               lon: p.longitude, ele: p.altitude, leg: p.segment))
@@ -182,7 +190,17 @@ extension RideJournal {
             for event in part.events.sorted(by: { $0.date < $1.date }) {
                 let next = Int64((file.componentEvents?.count ?? 0) + 1)
                 file.componentEvents?.append(.init(id: next, componentId: id,
-                    kind: event.kind == BikeMaintenance.replacement.rawValue ? "REPLACED" : "SERVICED", atMs: ms(event.date)))
+                    kind: event.kind == BikeMaintenance.replacement.rawValue ? "REPLACED" : "SERVICED", atMs: ms(event.date), note: event.note))
+            }
+        }
+        for old in kept?.components ?? [] {
+            var part = old
+            part.id = Int64((file.components?.count ?? 0) + 1)
+            file.components?.append(part)
+            for var event in kept?.events ?? [] where event.componentId == old.id {
+                event.id = Int64((file.componentEvents?.count ?? 0) + 1)
+                event.componentId = part.id
+                file.componentEvents?.append(event)
             }
         }
         return (try JSONEncoder().encode(file), file.activities.count, file.routes.count)
@@ -196,6 +214,7 @@ extension RideJournal {
         }
         let tracks = Dictionary(grouping: file.points, by: \.activityId)
         let shapes = Dictionary(grouping: file.routePoints, by: \.routeId)
+        var kept = BackupFile.Kept(sensors: file.sensors, places: file.places ?? [])
         do {
             try context.delete(model: TrackPoint.self)
             try context.delete(model: Ride.self)
@@ -212,6 +231,9 @@ extension RideJournal {
                 ride.ascentMeters = a.elevationGainM
                 ride.maxSpeed = a.maxSpeedKmh.flatMap { $0 > 0 ? $0 / 3.6 : nil }
                 if let hr = a.avgHr { ride.heartRateTotal = hr; ride.heartRateSamples = 1 }
+                ride.note = a.description.flatMap { $0.isEmpty ? nil : $0 }
+                ride.hideStart = a.hideStartM; ride.hideEnd = a.hideEndM; ride.hideMap = a.hideMap
+                ride.workoutID = a.workoutId.flatMap(UUID.init(uuidString:))
                 context.insert(ride)
                 var leg: Int?
                 for p in tracks[a.id] ?? [] {
@@ -229,22 +251,28 @@ extension RideJournal {
                 guard samples.count > 1 else { continue }
                 let cutoff = r.eventCutoff.map { EventBudget(limitMinutes: $0.limitMin, stopMinutes: $0.stopMin, speedKMH: $0.speedKmh) }
                 let course = try SavedCourse(shape: RouteShape(name: r.name, sport: r.sport == "RUN" ? .run : .ride, samples: samples,
-                                                               stops: [], source: "Backup"), budget: cutoff?.isValid == true ? cutoff : nil)
+                                                               stops: r.stops ?? [], source: r.planner ?? "Backup",
+                                                               pavedFraction: r.pavedFraction, turns: r.turns), budget: cutoff?.isValid == true ? cutoff : nil)
                 course.created = date(r.createdMs)
                 context.insert(course)
             }
             let events = Dictionary(grouping: file.componentEvents ?? [], by: \.componentId)
-            for c in file.components ?? [] where c.active != false {
-                guard let kind = partNames.first(where: { $0.1 == c.type })?.0 else { continue }
+            for c in file.components ?? [] {
+                guard c.active != false, let kind = partNames.first(where: { $0.1 == c.type })?.0 else { kept.components.append(c); continue }
                 let part = BikePart(kind: kind, installed: date(c.installMs), initialKm: c.kmAtInstall, intervalKm: c.serviceIntervalKm)
                 context.insert(part)
                 for e in events[c.id] ?? [] {
                     let service = BikeService(e.kind == "REPLACED" ? .replacement : .service, date: date(e.atMs))
                     service.part = part
+                    service.note = e.note
                     context.insert(service)
                 }
             }
+            let stored = Set(kept.components.map(\.id))
+            kept.events = (file.componentEvents ?? []).filter { stored.contains($0.componentId) }
             try context.save()
+            // A route armed before the restore no longer exists among the saved routes.
+            try configure(SessionPlan(sport: plan.sport))
         } catch {
             context.rollback()
             throw StrideError("Restore gagal. Data di iPhone ini tidak diubah.")
@@ -265,7 +293,7 @@ extension RideJournal {
         }
         defaults.set(zone, forKey: "privacy.zone")
         defaults.removeObject(forKey: "home.eventID")
-        defaults.set(try? JSONEncoder().encode(["sensors": file.sensors, "places": file.places ?? []]), forKey: "backup.android")
+        defaults.set(try? JSONEncoder().encode(kept), forKey: "backup.android")
         return (file.activities.filter { ($0.elapsedMs ?? 0) > 0 }.count, try context.fetchCount(FetchDescriptor<SavedCourse>()))
     }
 }
