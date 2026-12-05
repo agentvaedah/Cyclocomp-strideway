@@ -41,7 +41,7 @@ struct BackupFile: Codable {
         var polyline: String, prompt: String? = nil, eventCutoff: Cutoff?
         var sport: String?
         // iPhone planner data; Android ignores these keys.
-        var stops: [GeoSample]?, turns: [RouteTurn]?, planner: String?, pavedFraction: Double?
+        var stops: [GeoSample]?, turns: [RouteTurn]?, planner: String?, pavedFraction: Double?, ascentM: Double?
     }
     /// Android data the iPhone has no screen for, returned unchanged in the next backup.
     struct Kept: Codable {
@@ -152,7 +152,7 @@ extension RideJournal {
             let heights = track.compactMap(\.altitude)
             file.activities.append(.init(
                 id: id, sport: ride.sport == .run ? "RUN" : "RIDE", name: ride.displayName, startMs: ms(ride.started),
-                elapsedMs: max(1, Int64(ride.elapsed * 1000)), movingMs: Int64(ride.moving * 1000), distanceM: ride.meters,
+                elapsedMs: max(1, Int64((ride.elapsed * 1000).rounded())), movingMs: Int64((ride.moving * 1000).rounded()), distanceM: ride.meters,
                 elevationGainM: ride.ascentMeters ?? 0, maxElevationM: heights.max() ?? 0,
                 avgHr: ride.averageHR.map { Int($0.rounded()) }, maxHr: track.compactMap(\.hr).max(),
                 avgSpeedKmh: ride.averageSpeedKMH, maxSpeedKmh: (ride.maxSpeed ?? 0) * 3.6,
@@ -176,7 +176,7 @@ extension RideJournal {
                                      elevationGainM: course.ascent ?? 0, polyline: Polyline.encode(Polyline.thin(shape.samples)),
                                      eventCutoff: course.budget.map { .init(limitMin: $0.limitMinutes, stopMin: $0.stopMinutes, speedKmh: $0.speedKMH) },
                                      sport: shape.sport == .run ? "RUN" : "RIDE", stops: shape.stops, turns: shape.turns,
-                                     planner: shape.source, pavedFraction: shape.pavedFraction))
+                                     planner: shape.source, pavedFraction: shape.pavedFraction, ascentM: course.ascent))
             for (seq, p) in shape.samples.enumerated() {
                 file.routePoints.append(.init(id: Int64(file.routePoints.count + 1), routeId: id, seq: seq, lat: p.latitude,
                                               lon: p.longitude, ele: p.altitude, leg: p.segment))
@@ -256,6 +256,8 @@ extension RideJournal {
                                                                stops: r.stops ?? [], source: r.planner ?? "Backup",
                                                                pavedFraction: r.pavedFraction, turns: r.turns), budget: cutoff?.isValid == true ? cutoff : nil)
                 course.created = date(r.createdMs)
+                // An iPhone route keeps the totals it was saved with instead of ones recomputed from its points.
+                if r.planner != nil { course.meters = r.distanceM; course.ascent = r.ascentM }
                 context.insert(course)
             }
             let events = Dictionary(grouping: file.componentEvents ?? [], by: \.componentId)
