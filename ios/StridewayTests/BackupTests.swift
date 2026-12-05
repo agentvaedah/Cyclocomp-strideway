@@ -25,7 +25,7 @@ final class BackupTests: XCTestCase {
      "activities":[{"id":7,"sport":"RIDE","name":"Gowes pagi","startMs":1700000000000,"elapsedMs":600000,"movingMs":480000,
        "distanceM":3000.0,"elevationGainM":25.0,"maxElevationM":40.0,"calories":120.0,"avgHr":141,"maxHr":160,
        "avgSpeedKmh":22.5,"maxSpeedKmh":36.0,"avgPower":null,"trimp":10.0,"trimpEstimated":false,"polyline":"",
-       "source":"record","syncState":0,"description":"","hideStartM":0,"hideEndM":0,"hideMap":false,"effortsVersion":1,
+       "source":"record","syncState":0,"description":"Catatan","hideStartM":40,"hideEndM":0,"hideMap":false,"effortsVersion":1,
        "statsVersion":3,"recordingCheckpoint":null},
       {"id":8,"sport":"RUN","name":"Terputus","startMs":1700000900000,"elapsedMs":0}],
      "points":[{"id":1,"activityId":7,"timeMs":1700000000000,"lat":-6.175,"lon":106.8249,"ele":12.0,"speedMps":5.0,"hr":140,
@@ -38,8 +38,10 @@ final class BackupTests: XCTestCase {
      "routePoints":[{"id":1,"routeId":3,"seq":1,"lat":-6.17,"lon":106.82,"ele":20.0},{"id":2,"routeId":3,"seq":0,"lat":-6.18,"lon":106.82,"ele":15.0}],
      "sensors":[{"address":"AA:BB","name":"HRM","kind":"HR","autoConnect":true}],
      "places":[{"id":1,"name":"Rumah","lat":-6.2,"lon":106.8,"createdMs":1}],
-     "components":[{"id":4,"type":"CHAIN","label":"Rantai","installMs":1690000000000,"kmAtInstall":120.0,"serviceIntervalKm":3000.0,"active":true}],
-     "componentEvents":[{"id":1,"componentId":4,"kind":"REPLACED","atMs":1695000000000,"note":null}]}
+     "components":[{"id":4,"type":"CHAIN","label":"Rantai","installMs":1690000000000,"kmAtInstall":120.0,"serviceIntervalKm":3000.0,"active":true},
+       {"id":5,"type":"TIRES","label":"Ban lama","installMs":1680000000000,"kmAtInstall":0.0,"serviceIntervalKm":4000.0,"active":false}],
+     "componentEvents":[{"id":1,"componentId":4,"kind":"REPLACED","atMs":1695000000000,"note":"KMC X11"},
+       {"id":2,"componentId":5,"kind":"SERVICED","atMs":1685000000000,"note":"Tambal"}]}
     """
 
     func testAndroidBackupRestoresAndExportsFileAndroidCanRead() throws {
@@ -58,6 +60,10 @@ final class BackupTests: XCTestCase {
         XCTAssertEqual(try journal.path(for: ride).map(\.coordinates.count), [2, 1])
         let course = try XCTUnwrap(journal.context.fetch(FetchDescriptor<SavedCourse>()).first)
         XCTAssertEqual(course.budget?.limitMinutes, 360)
+        // The first 40 m stay hidden as on Android, even without a Privacy Zone.
+        XCTAssertEqual(try journal.visibleSamples(for: ride, zone: Data()).count, 2)
+        XCTAssertEqual(try journal.visiblePath(for: ride, zone: Data()).map(\.coordinates.count), [1, 1])
+        XCTAssertEqual(try journal.context.fetchCount(FetchDescriptor<BikePart>()), 1)
         XCTAssertEqual(try course.read().samples.first?.latitude, -6.18)
         XCTAssertEqual(try journal.context.fetch(FetchDescriptor<BikePart>()).first?.events.count, 1)
         XCTAssertEqual(prefs.integer(forKey: "athlete.ftp"), 210)
@@ -73,6 +79,8 @@ final class BackupTests: XCTestCase {
         XCTAssertEqual(activity["sport"] as? String, "RIDE")
         XCTAssertEqual(activity["elapsedMs"] as? Int, 600_000)
         XCTAssertEqual(activity["avgHr"] as? Int, 141)
+        XCTAssertEqual(activity["description"] as? String, "Catatan")
+        XCTAssertEqual(activity["hideStartM"] as? Int, 40)
         let points = try XCTUnwrap(json["points"] as? [[String: Any]])
         XCTAssertEqual(points.map { $0["leg"] as? Int }, [0, 0, 1])
         XCTAssertEqual(points.map { $0["activityId"] as? Int }, [1, 1, 1])
@@ -81,8 +89,11 @@ final class BackupTests: XCTestCase {
         XCTAssertEqual((route["eventCutoff"] as? [String: Any])?["stopMin"] as? Int, 30)
         XCTAssertEqual((json["routePoints"] as? [[String: Any]])?.count, 2)
         XCTAssertEqual(((json["sensors"] as? [[String: Any]])?.first)?["address"] as? String, "AA:BB")
-        XCTAssertEqual(((json["components"] as? [[String: Any]])?.first)?["type"] as? String, "CHAIN")
-        XCTAssertEqual(((json["componentEvents"] as? [[String: Any]])?.first)?["kind"] as? String, "REPLACED")
+        let parts = try XCTUnwrap(json["components"] as? [[String: Any]]), events = try XCTUnwrap(json["componentEvents"] as? [[String: Any]])
+        XCTAssertEqual(parts.map { $0["type"] as? String }, ["CHAIN", "TIRES"])
+        XCTAssertEqual(parts.last?["active"] as? Bool, false)
+        XCTAssertEqual(events.map { $0["note"] as? String }, ["KMC X11", "Tambal"])
+        XCTAssertEqual(events.last?["componentId"] as? Int, parts.last?["id"] as? Int)
 
         // Android's BackupPrivacy has no defaults for lat and lon.
         prefs.set(Data(), forKey: "privacy.zone")
@@ -131,7 +142,7 @@ final class BackupTests: XCTestCase {
         XCTAssertNil(AthleteParameters.parse("29", limit("weight")))
         XCTAssertNil(AthleteParameters.parse("91", limit("age")))
         XCTAssertNil(AthleteParameters.parse("30,5", limit("age")))
-        XCTAssertNil(AthleteParameters.parse("119", limit("maxHR")))
-        XCTAssertEqual(AthleteParameters.parse("600", limit("ftp")), 600)
+        XCTAssertNil(AthleteParameters.parse("99", limit("maxHR")))
+        XCTAssertEqual(AthleteParameters.parse("800", limit("ftp")), 800)
     }
 }

@@ -124,11 +124,16 @@ private struct AthleteSettings: View {
 
 /// The Android athlete profile: the same fields, defaults and limits, saved together.
 struct AthleteParameters: View {
-    @AppStorage("athlete.name") private var name = ""
-    @AppStorage("athlete.bio") private var bio = ""
-    @AppStorage("athlete.bikeType") private var bikeType = "ROAD"
-    @AppStorage("athlete.bike") private var bike = ""
-    @AppStorage("athlete.female") private var female = false
+    @AppStorage("athlete.name") private var savedName = ""
+    @State private var name = ""
+    @AppStorage("athlete.bio") private var savedBio = ""
+    @State private var bio = ""
+    @AppStorage("athlete.bikeType") private var savedBiketype = "ROAD"
+    @State private var bikeType = "ROAD"
+    @AppStorage("athlete.bike") private var savedBike = ""
+    @State private var bike = ""
+    @AppStorage("athlete.female") private var savedFemale = false
+    @State private var female = false
     @AppStorage("athlete.height") private var height = 170.0
     @AppStorage("athlete.weight") private var weight = 70.0
     @AppStorage("athlete.age") private var age = 30
@@ -140,9 +145,10 @@ struct AthleteParameters: View {
     @State private var saved = false
     static let bikes = [("ROAD","Road bike"),("GRAVEL","Gravel"),("MTB","MTB"),("FOLDING","Sepeda lipat"),("CITY","City / hybrid"),
                         ("EBIKE","E-bike"),("TT","Time trial"),("NONE","Tidak bersepeda")]
+    // FTP and heart-rate limits are the ones Tes FTP dan zona accepts, so a value saved there never blocks this form.
     static let limits: [(key: String, label: String, range: ClosedRange<Double>, decimal: Bool)] = [
         ("height","Tinggi (cm)",100...230,true), ("weight","Berat (kg)",30...200,true), ("age","Usia",10...90,false),
-        ("ftp","FTP (W)",50...600,false), ("maxHR","HR max",120...230,false), ("restHR","HR istirahat",30...100,false),
+        ("ftp","FTP (W)",1...2000,false), ("maxHR","HR max",100...250,false), ("restHR","HR istirahat",25...130,false),
         ("bikeWeight","Berat sepeda (kg)",3...40,true)]
 
     static func parse(_ raw: String, _ limit: (key: String, label: String, range: ClosedRange<Double>, decimal: Bool)) -> Double? {
@@ -183,20 +189,25 @@ struct AthleteParameters: View {
                             .font(.caption).foregroundStyle(.red)
                     }
                 }
+            }
+            Section {
                 Button("Simpan profil") {
                     guard let v = values else { return }
                     height = v["height"]!; weight = v["weight"]!; age = Int(v["age"]!); ftp = Int(v["ftp"]!)
                     maxHR = Int(v["maxHR"]!); restHR = Int(v["restHR"]!); bikeWeight = v["bikeWeight"]!
+                    savedName = name; savedBio = bio; savedBiketype = bikeType; savedBike = bike; savedFemale = female
                     saved = true
                 }.disabled(values == nil)
                 if saved { Text("Tersimpan").foregroundStyle(.green) }
                 else if values == nil { Text("Periksa isian yang merah. HR istirahat harus di bawah HR max.").font(.caption).foregroundStyle(.red) }
-            } header: { Text("Parameter atlet") } footer: {
+            } footer: {
                 Text("FTP dan detak jantung dipakai untuk zona, target interval dan beban latihan. Semua parameter ikut dalam backup yang kompatibel dengan Android.")
             }
         }
         .navigationTitle("Parameter atlet")
+        .onChange(of: [name, bio, bikeType, bike, String(female)]) { _, _ in saved = false }
         .onAppear {
+            name = savedName; bio = savedBio; bikeType = savedBiketype; bike = savedBike; female = savedFemale
             func plain(_ v: Double) -> String { v == v.rounded() ? String(Int(v)) : String(v).replacingOccurrences(of: ".", with: ",") }
             text = ["height": plain(height), "weight": plain(weight), "age": String(age), "ftp": String(ftp),
                     "maxHR": String(maxHR), "restHR": String(restHR), "bikeWeight": plain(bikeWeight)]
