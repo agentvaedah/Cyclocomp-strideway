@@ -82,7 +82,13 @@ struct ElevationStrip: View {
             }
             context.fill(area(profile.drawn), with: .color(.primary.opacity(0.12)))
             if let progress {
-                context.fill(area(profile.drawn.filter { $0.meters <= progress }), with: .color(Color.signal.opacity(0.4)))
+                // The fill ends on the profile exactly under the marker, not at the last sample behind it.
+                var done = profile.drawn.filter { $0.meters <= progress }
+                if let a = done.last, let b = profile.drawn.first(where: { $0.meters > progress }) {
+                    let height = a.height + (b.height - a.height) * (progress - a.meters) / (b.meters - a.meters)
+                    done.append(.init(meters: progress, height: height, section: a.section))
+                }
+                context.fill(area(done), with: .color(Color.signal.opacity(0.4)))
             }
             var line = Path()
             line.addLines(profile.drawn.map(spot))
