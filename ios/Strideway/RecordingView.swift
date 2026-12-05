@@ -15,6 +15,7 @@ struct RecordingView: View {
     @State private var focus: MapFocus?
     @State private var revision = UUID()
     @State private var mapError: String?
+    @State private var profile: RouteProfile?
     @State private var details = false
     @State private var pickRoute = false
     @State private var confirmFinish = false
@@ -47,7 +48,10 @@ struct RecordingView: View {
             .overlay(alignment: .bottom) { bottom }
             .onChange(of: journal.path.last?.coordinates.count, initial: true) { _, _ in revision = UUID() }
             .onChange(of: journal.path.count) { _, _ in revision = UUID() }
-            .onChange(of: journal.planRevision) { _, _ in revision = UUID() }
+            .onChange(of: journal.planRevision, initial: true) { _, _ in
+                revision = UUID()
+                profile = journal.plan.route.flatMap { RouteProfile(RouteStats($0.samples)) }
+            }
             .onChange(of: rider?.latitude, initial: true) { _, _ in follow() }
             .onChange(of: rider?.longitude) { _, _ in follow() }
             .onChange(of: base) { _, _ in mapError = nil }
@@ -138,6 +142,16 @@ struct RecordingView: View {
         .accessibilityElement(children: .combine)
     }
 
+    static func climb(_ profile: RouteProfile, from meters: Double) -> String {
+        let left = profile.remainingGain(from: meters)
+        var text = left >= 1 ? "▲ " + RideFormat.number(left, digits: 0) + " m lagi" : "Tanjakan selesai"
+        if let next = profile.nextClimb(from: meters) {
+            let grade = "tanjakan " + RideFormat.number(next.grade, digits: 0) + "%"
+            text += " · " + (next.away < 10 ? grade + " sekarang" : grade + " dalam " + distance(next.away))
+        }
+        return text
+    }
+
     static func distance(_ meters: Double) -> String {
         meters >= 1000 ? RideFormat.number(meters / 1000) + " km" : String(Int((meters / 10).rounded()) * 10) + " m"
     }
@@ -184,10 +198,24 @@ struct RecordingView: View {
                     if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
                 }.buttonStyle(.borderedProminent).controlSize(.small)
             }
-            TimelineView(.periodic(from: .now, by: 1)) { _ in
-                RideMetrics(meters: journal.ride?.meters ?? 0, elapsed: journal.elapsed(), moving: journal.ride?.moving ?? 0)
-                    .padding(.horizontal, 14).padding(.vertical, 8)
-                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14))
+            TimelineView(.periodic(from: .now, by: 1)) { tick in
+                VStack(spacing: 6) {
+                    if let profile {
+                        let along = journal.guidance?.offRoute == true ? nil : journal.ride?.alongRoute
+                        ElevationStrip(profile: profile, progress: along).frame(height: 54)
+                        HStack {
+                            Text(Self.climb(profile, from: along ?? 0))
+                            Spacer()
+                            Text(RideFormat.km(profile.total))
+                        }.font(.caption2.weight(.semibold)).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.7)
+                        Divider()
+                    }
+                    RideMetrics(meters: journal.ride?.meters ?? 0, elapsed: journal.elapsed(), moving: journal.ride?.moving ?? 0,
+                                heartRate: recorder.sensors.value("hr", at: tick.date).map { RideFormat.number($0, digits: 0) + " bpm" } ?? "—",
+                                small: true)
+                }
+                .padding(.horizontal, 12).padding(.vertical, 8)
+                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14))
             }
             controls
         }
@@ -282,6 +310,8 @@ struct RideMetrics: View {
     let meters: Double
     let elapsed: TimeInterval
     let moving: TimeInterval
+    var heartRate: String?
+    var small = false
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
@@ -291,13 +321,14 @@ struct RideMetrics: View {
             metric("Jarak", RideFormat.number(meters / 1000, digits: 2) + " km")
             metric("Durasi", RideFormat.duration(elapsed))
             metric("Bergerak", RideFormat.duration(moving))
+            if let heartRate { metric("HR", heartRate) }
         }
     }
 
     private func metric(_ label: String, _ value: String) -> some View {
-        VStack(alignment: .leading, spacing: 5) {
-            Text(label).metricLabel()
-            Text(value).font(.headline.monospacedDigit()).minimumScaleFactor(0.65).lineLimit(1)
+        VStack(alignment: .leading, spacing: small ? 1 : 5) {
+            if small { Text(label).font(.caption.weight(.medium)).foregroundStyle(.secondary) } else { Text(label).metricLabel() }
+            Text(value).font((small ? Font.subheadline.weight(.bold) : .headline).monospacedDigit()).minimumScaleFactor(0.65).lineLimit(1)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)

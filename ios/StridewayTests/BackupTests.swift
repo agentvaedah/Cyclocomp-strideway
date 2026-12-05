@@ -134,6 +134,24 @@ final class BackupTests: XCTestCase {
         XCTAssertEqual(try journal.context.fetchCount(FetchDescriptor<TrackPoint>()), 0)
     }
 
+    func testRouteProfileReportsRemainingAndNextClimb() throws {
+        // Flat for 500 m, 5% up for 400 m, then flat to 1,5 km.
+        let samples = (0...150).map { i -> GeoSample in
+            let meters = Double(i) * 10
+            return GeoSample(latitude: -6.2, longitude: 106.8 + meters / 110_574, altitude: 20 + min(20, max(0, (meters - 500) * 0.05)))
+        }
+        let profile = try XCTUnwrap(RouteProfile(RouteStats(samples)))
+        XCTAssertEqual(profile.remainingGain(from: 0), 20, accuracy: 4)
+        XCTAssertEqual(profile.remainingGain(from: 1000), 0, accuracy: 0.5)
+        let climb = try XCTUnwrap(profile.nextClimb(from: 100))
+        XCTAssertEqual(climb.grade, 3, accuracy: 0.6)
+        XCTAssertEqual(climb.away, 360, accuracy: 30)
+        XCTAssertNil(profile.nextClimb(from: 1000))
+        XCTAssertTrue(RecordingView.climb(profile, from: 100).hasPrefix("▲ "))
+        XCTAssertEqual(RecordingView.climb(profile, from: 1000), "Tanjakan selesai")
+        XCTAssertNil(RouteProfile(RouteStats(samples.map { GeoSample(latitude: $0.latitude, longitude: $0.longitude) })))
+    }
+
     func testAthleteLimitsMatchAndroid() {
         func limit(_ key: String) -> (key: String, label: String, range: ClosedRange<Double>, decimal: Bool) {
             AthleteParameters.limits.first { $0.key == key }!
