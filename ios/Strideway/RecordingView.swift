@@ -103,7 +103,8 @@ struct RecordingView: View {
         let ride = journal.ride, progress = ride?.alongRoute, total = journal.matcher?.total ?? 0
         let off = journal.guidance?.offRoute == true
         let cues = progress.map { journal.guidance?.upcoming(at: $0) ?? [] } ?? []
-        let arrived = !off && progress.map { total - $0 < 30 } == true
+        // Progress is projected from up to 50 m away, so arrival also needs the rider at the finish itself.
+        let arrived = !off && progress.map { total - $0 < 30 } == true && (ride?.awayFromRoute ?? .infinity) <= 30
         let title: String = if off { "Keluar rute · " + Self.distance(ride?.awayFromRoute ?? 0) }
             else if progress == nil { "Menunggu GPS untuk navigasi" }
             else if arrived { "Sampai di tujuan" }
