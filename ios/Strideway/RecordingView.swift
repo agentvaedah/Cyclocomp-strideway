@@ -143,6 +143,7 @@ struct RecordingView: View {
     }
 
     static func climb(_ profile: RouteProfile, from meters: Double) -> String {
+        guard profile.complete else { return "Elevasi rute tidak lengkap" }
         let left = profile.remainingGain(from: meters)
         var text = left >= 1 ? "▲ " + RideFormat.number(left, digits: 0) + " m lagi" : "Tanjakan selesai"
         if let next = profile.nextClimb(from: meters) {
@@ -217,6 +218,8 @@ struct RecordingView: View {
                 }
                 .padding(.horizontal, 12).padding(.vertical, 8)
                 .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14))
+                // Larger sizes are available in Metrik lengkap, which has the whole screen.
+                .dynamicTypeSize(...DynamicTypeSize.accessibility2)
             }
             controls
         }
@@ -316,14 +319,20 @@ struct RideMetrics: View {
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
+        // Over the live map four stacked rows would cover the map controls, so large text wraps to two columns.
         let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
                                                  : AnyLayout(HStackLayout(alignment: .top, spacing: 8))
-        layout {
+        if small && typeSize.isAccessibilitySize {
+            Grid(alignment: .leading, horizontalSpacing: 8, verticalSpacing: 4) {
+                GridRow { metric("Jarak", RideFormat.number(meters / 1000, digits: 2) + " km"); metric("Durasi", RideFormat.duration(elapsed)) }
+                GridRow { metric("Bergerak", RideFormat.duration(moving)); if let heartRate { metric("HR", heartRate) } }
+            }
+        } else { layout {
             metric("Jarak", RideFormat.number(meters / 1000, digits: 2) + " km")
             metric("Durasi", RideFormat.duration(elapsed))
             metric("Bergerak", RideFormat.duration(moving))
             if let heartRate { metric("HR", heartRate) }
-        }
+        } }
     }
 
     private func metric(_ label: String, _ value: String) -> some View {
