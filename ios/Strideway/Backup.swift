@@ -193,7 +193,9 @@ extension RideJournal {
                     kind: event.kind == BikeMaintenance.replacement.rawValue ? "REPLACED" : "SERVICED", atMs: ms(event.date), note: event.note))
             }
         }
-        for old in kept?.components ?? [] {
+        // Android keeps one row per component type, so a part fitted on the iPhone supersedes its archived row.
+        let fitted = Set(file.components?.map(\.type) ?? [])
+        for old in kept?.components ?? [] where !fitted.contains(old.type) {
             var part = old
             part.id = Int64((file.components?.count ?? 0) + 1)
             file.components?.append(part)
