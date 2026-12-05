@@ -274,7 +274,9 @@ extension RideJournal {
             kept.events = (file.componentEvents ?? []).filter { stored.contains($0.componentId) }
             try context.save()
             // A route armed before the restore no longer exists among the saved routes.
-            try configure(SessionPlan(sport: plan.sport))
+            var next = plan
+            next.route = nil; next.budget = nil
+            try configure(next)
         } catch {
             context.rollback()
             throw StrideError("Restore gagal. Data di iPhone ini tidak diubah.")
