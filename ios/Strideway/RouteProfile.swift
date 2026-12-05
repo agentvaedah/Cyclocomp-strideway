@@ -7,6 +7,8 @@ struct RouteProfile {
     let points: [Point]
     let drawn: [Point]
     let total: Double
+    /// False when some route points lack a height, as with the route's own "Belum diketahui" ascent.
+    let complete: Bool
 
     init?(_ stats: RouteStats) {
         let all = stats.elevation.map { Point(meters: $0.kilometers * 1000, height: $0.height, section: $0.section) }
@@ -14,6 +16,7 @@ struct RouteProfile {
         points = all
         drawn = all.enumerated().compactMap { i, p in i % step == 0 || i == all.count - 1 ? p : nil }
         total = stats.meters
+        complete = stats.ascent != nil
         guard points.count >= 2, total > 0, let low = points.map(\.height).min(),
               let high = points.map(\.height).max(), high > low else { return nil }
     }

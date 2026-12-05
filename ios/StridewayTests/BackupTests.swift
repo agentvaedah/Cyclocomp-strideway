@@ -161,6 +161,9 @@ final class BackupTests: XCTestCase {
         let gap = try XCTUnwrap(RouteProfile(RouteStats(split)))
         XCTAssertEqual(gap.remainingGain(from: 0), 0, accuracy: 0.1)
         XCTAssertNil(gap.nextClimb(from: 0))
+        var holed = samples
+        holed[70].altitude = nil
+        XCTAssertEqual(RecordingView.climb(try XCTUnwrap(RouteProfile(RouteStats(holed))), from: 100), "Elevasi rute tidak lengkap")
         XCTAssertNil(RouteProfile(RouteStats(samples.map { GeoSample(latitude: $0.latitude, longitude: $0.longitude) })))
     }
 
