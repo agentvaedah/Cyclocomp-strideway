@@ -149,6 +149,18 @@ final class BackupTests: XCTestCase {
         XCTAssertNil(profile.nextClimb(from: 1000))
         XCTAssertTrue(RecordingView.climb(profile, from: 100).hasPrefix("▲ "))
         XCTAssertEqual(RecordingView.climb(profile, from: 1000), "Tanjakan selesai")
+        // A summit 400 m past a sparse sample still has climb left halfway up.
+        let sparse = [0.0, 400, 800].enumerated().map { i, m in
+            GeoSample(latitude: -6.2, longitude: 106.8 + m / 110_574, altitude: [20.0, 20, 60][i])
+        }
+        XCTAssertEqual(try XCTUnwrap(RouteProfile(RouteStats(sparse))).remainingGain(from: 600), 17, accuracy: 4)
+        // A 300 m height jump across a gap between two flat segments is not a climb.
+        let split = (0...40).map { i in
+            GeoSample(latitude: -6.2, longitude: 106.8 + Double(i) * 10 / 110_574 + (i > 20 ? 0.01 : 0), altitude: i > 20 ? 320 : 20, segment: i > 20 ? 1 : 0)
+        }
+        let gap = try XCTUnwrap(RouteProfile(RouteStats(split)))
+        XCTAssertEqual(gap.remainingGain(from: 0), 0, accuracy: 0.1)
+        XCTAssertNil(gap.nextClimb(from: 0))
         XCTAssertNil(RouteProfile(RouteStats(samples.map { GeoSample(latitude: $0.latitude, longitude: $0.longitude) })))
     }
 
