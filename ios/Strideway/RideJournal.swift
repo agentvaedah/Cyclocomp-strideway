@@ -205,9 +205,11 @@ final class RideJournal {
         points = PrivacyZone.decode(zone)?.trim(points) ?? points
         // As on Android, the extra metres are hidden beyond what the Privacy Zone already removed.
         if ride.hidesTrack {
-            let along = RouteStats(points).cumulative, total = along.last ?? 0
-            let from = Double(ride.hideStart ?? 0), to = total - Double(ride.hideEnd ?? 0)
-            points = zip(points, along).filter { $0.1 >= from && $0.1 <= to }.map(\.0)
+            // Android measures straight across gaps, including the one a Privacy Zone leaves mid-activity.
+            var along = [0.0]
+            for (a, b) in zip(points, points.dropFirst()) { along.append(along.last! + a.meters(to: b)) }
+            let from = Double(ride.hideStart ?? 0), to = (along.last ?? 0) - Double(ride.hideEnd ?? 0)
+            points = from >= to ? [] : zip(points, along).filter { $0.1 >= from - 1e-3 && $0.1 <= to + 1e-3 }.map(\.0)
         }
         return points
     }
